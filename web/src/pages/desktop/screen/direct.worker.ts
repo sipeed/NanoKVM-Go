@@ -5,6 +5,7 @@ import {
   getPortalContentSignature,
   PortalDetectionTracker
 } from '../../../lib/portal-detection.ts';
+import { getUnappliedCrop, readHevcDimensions, type HevcDimensions } from './hevc-dimensions.ts';
 
 const PORTAL_DETECTION_INTERVAL_MS = 1000;
 const PORTAL_DETECTION_SAMPLE_MAX = 520;
@@ -13,8 +14,10 @@ const h265Config = { codec: 'hev1.1.6.L93.B0', optimizeForLatency: true };
 let canvas: OffscreenCanvas | null = null;
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
 let rendering: boolean = false;
+let frameTimer: ReturnType<typeof setTimeout> | undefined;
 let decoder: VideoDecoder | null = null;
 let config: { codec: string; optimizeForLatency: boolean } | null = null;
+let hevcDimensions: HevcDimensions | undefined;
 let lastScreenWidth = 0;
 let lastScreenHeight = 0;
 let lastPortalDetectionAt = 0;
@@ -33,10 +36,10 @@ self.onmessage = (event: MessageEvent) => {
       break;
     case 'init_h264':
     case 'init_h265':
+      resetDecoder();
+      hevcDimensions = undefined;
       canvas = offscreenCanvas;
       ctx = canvas!.getContext('2d') as OffscreenCanvasRenderingContext2D;
-      lastScreenWidth = 0;
-      lastScreenHeight = 0;
       setPortalDetectionEnabled(enabled !== false);
       config = type === 'init_h265' ? h265Config : { codec: 'avc1.42E01F', optimizeForLatency: true };
       break;
@@ -49,6 +52,7 @@ self.onmessage = (event: MessageEvent) => {
     case 'error':
     case 'close':
       resetDecoder();
+      hevcDimensions = undefined;
       break;
   }
 };
@@ -75,6 +79,16 @@ function handleWsMessage(message: ArrayBuffer) {
     const timestamp = Number(view.getBigUint64(1, true));
     const data = new Uint8Array(message, 9);
 
+    if (isKeyFrame && config?.codec === h265Config.codec) {
+      const next = readHevcDimensions(data);
+      if (next && dimensionsChanged(hevcDimensions, next)) {
+        // The key message that changes geometry must also start the new Annex B decoder.
+        // It needs a single SPS, the required VPS/PPS, and a random-access picture.
+        if (decoder) resetDecoder();
+        hevcDimensions = next;
+      }
+    }
+
     if (!decoder && isKeyFrame) {
       initializeDecoder();
     }
@@ -87,18 +101,35 @@ function handleWsMessage(message: ArrayBuffer) {
   }
 }
 
+function dimensionsChanged(current: HevcDimensions | undefined, next: HevcDimensions) {
+  return (
+    !current ||
+    current.codedWidth !== next.codedWidth ||
+    current.codedHeight !== next.codedHeight ||
+    current.x !== next.x ||
+    current.y !== next.y ||
+    current.width !== next.width ||
+    current.height !== next.height
+  );
+}
+
 function initializeDecoder() {
   if (!self.VideoDecoder) {
     console.log('Error: WebCodecs API not supported in this worker.');
     return;
   }
 
-  if (!config || (decoder && decoder.state !== 'unconfigured')) {
+  if (!config) {
     return;
   }
 
+  let instance: VideoDecoder;
   const init = {
     output: (frame: VideoFrame) => {
+      if (decoder !== instance) {
+        frame.close();
+        return;
+      }
       frameQueue.enqueue(frame);
       if (frameQueue.size >= 10) {
         frameQueue.dequeue()?.close();
@@ -110,16 +141,21 @@ function initializeDecoder() {
       }
     },
     error: () => {
-      resetDecoder();
+      if (decoder === instance) resetDecoder();
     }
   };
 
   try {
-    decoder = new VideoDecoder(init);
-    decoder.configure(config);
+    decoder = instance = new VideoDecoder(init);
+    if (hevcDimensions) {
+      const { codedWidth, codedHeight } = hevcDimensions;
+      decoder.configure({ ...config, codedWidth, codedHeight });
+    } else {
+      decoder.configure(config);
+    }
   } catch (err) {
     console.log(err);
-    decoder = null;
+    resetDecoder();
   }
 }
 
@@ -146,8 +182,9 @@ function processFrameQueue() {
   }
 
   if (frameQueue.size > 0) {
-    setTimeout(processFrameQueue, 0);
+    frameTimer = setTimeout(processFrameQueue, 0);
   } else {
+    frameTimer = undefined;
     rendering = false;
   }
 }
@@ -158,23 +195,30 @@ function renderFrame(frame: VideoFrame) {
     return;
   }
 
-  if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
-    canvas.width = frame.displayWidth;
-    canvas.height = frame.displayHeight;
+  const crop = getUnappliedCrop(frame, hevcDimensions);
+  const width = crop?.width ?? frame.displayWidth;
+  const height = crop?.height ?? frame.displayHeight;
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
   }
 
-  if (lastScreenWidth !== frame.displayWidth || lastScreenHeight !== frame.displayHeight) {
-    lastScreenWidth = frame.displayWidth;
-    lastScreenHeight = frame.displayHeight;
+  if (lastScreenWidth !== width || lastScreenHeight !== height) {
+    lastScreenWidth = width;
+    lastScreenHeight = height;
     self.postMessage({
       type: 'screen_size_changed',
-      width: frame.displayWidth,
-      height: frame.displayHeight,
-      aspectRatio: frame.displayWidth / frame.displayHeight
+      width,
+      height,
+      aspectRatio: width / height
     });
   }
 
-  ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
+  if (crop) {
+    ctx.drawImage(frame, crop.x, crop.y, width, height, 0, 0, width, height);
+  } else {
+    ctx.drawImage(frame, 0, 0, width, height);
+  }
   detectPortalAreaFromCanvas();
   frame.close();
 }
@@ -257,6 +301,8 @@ function setPortalDetectionEnabled(enabled: boolean) {
 }
 
 function resetDecoder() {
+  clearTimeout(frameTimer);
+  frameTimer = undefined;
   if (decoder && decoder.state !== 'closed') {
     try {
       decoder.close();
@@ -272,5 +318,5 @@ function resetDecoder() {
   lastPortalDetectionAt = 0;
   portalDetectionTracker.reset();
 
-  Array.from(frameQueue.drain()).forEach((frame) => frame.close());
+  for (const frame of frameQueue.drain()) frame.close();
 }
