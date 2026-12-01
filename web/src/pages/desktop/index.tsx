@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom, useStore } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from 'react-responsive';
 
@@ -7,7 +7,12 @@ import { VideoMode } from '@/types';
 import * as storage from '@/lib/localstorage.ts';
 import { getSupportedVideoModes, isWebrtcMode, isWebrtcSupported } from '@/lib/video.ts';
 import { client } from '@/lib/websocket.ts';
-import { videoBandwidthWarningAtom, videoModeAtom, videoParametersAtom } from '@/jotai/screen.ts';
+import {
+  h265DirectSupportAtom,
+  videoBandwidthWarningAtom,
+  videoModeAtom,
+  videoParametersAtom
+} from '@/jotai/screen.ts';
 import { Head } from '@/components/head.tsx';
 
 import { Keyboard } from './keyboard';
@@ -30,6 +35,7 @@ export const Desktop = () => {
   const { t } = useTranslation();
   const isBigScreen = useMediaQuery({ minWidth: 850 });
 
+  const store = useStore();
   const [videoMode, setVideoMode] = useAtom(videoModeAtom);
   const bitrate = useAtomValue(videoParametersAtom).bitrate;
   const setBandwidthWarning = useSetAtom(videoBandwidthWarningAtom);
@@ -53,35 +59,38 @@ export const Desktop = () => {
   useEffect(() => {
     client.connect();
 
-    const mode = getVideoMode() as VideoMode;
-    setVideoMode(mode);
+    const savedMode = storage.getVideoMode();
+    let active = true;
+    const selectMode = (h265DirectSupported = false) => {
+      if (active) setVideoMode(getVideoMode(savedMode, h265DirectSupported) as VideoMode);
+    };
+    if (savedMode === 'h265-direct') {
+      void store.get(h265DirectSupportAtom).then(selectMode);
+    } else {
+      selectMode();
+    }
 
     return () => {
+      active = false;
+      setVideoMode(null);
       client.close();
     };
-  }, []);
+  }, [setVideoMode, store]);
 
-  function getVideoMode() {
-    const supportedModes = getSupportedVideoModes();
+  function getVideoMode(savedMode: string | null, h265DirectSupported: boolean) {
+    const supportedModes = getSupportedVideoModes(h265DirectSupported);
 
-    const cookieVideoMode = storage.getVideoMode();
-    if (cookieVideoMode && supportedModes.includes(cookieVideoMode)) {
-      return cookieVideoMode;
+    if (savedMode && supportedModes.includes(savedMode)) {
+      return savedMode;
     }
 
-    if (isWebrtcMode(cookieVideoMode) && !isWebrtcSupported()) {
-      return cookieVideoMode;
+    if (isWebrtcMode(savedMode) && !isWebrtcSupported()) {
+      return savedMode;
     }
 
-    if (supportedModes.includes('h264-webrtc')) {
-      return 'h264-webrtc';
-    }
-
-    if (supportedModes.includes('h264-direct')) {
-      return 'h264-direct';
-    }
-
-    return 'h264-webrtc';
+    return supportedModes.includes('h264-webrtc') || !supportedModes.includes('h264-direct')
+      ? 'h264-webrtc'
+      : 'h264-direct';
   }
 
   return (

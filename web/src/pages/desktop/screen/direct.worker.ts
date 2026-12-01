@@ -8,6 +8,7 @@ import {
 
 const PORTAL_DETECTION_INTERVAL_MS = 1000;
 const PORTAL_DETECTION_SAMPLE_MAX = 520;
+const h265Config = { codec: 'hev1.1.6.L93.B0', optimizeForLatency: true };
 
 let canvas: OffscreenCanvas | null = null;
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
@@ -27,6 +28,9 @@ self.onmessage = (event: MessageEvent) => {
   const { type, data, canvas: offscreenCanvas, enabled } = event.data;
 
   switch (type) {
+    case 'probe_h265':
+      void probeH265Support();
+      break;
     case 'init_h264':
     case 'init_h265':
       canvas = offscreenCanvas;
@@ -34,10 +38,7 @@ self.onmessage = (event: MessageEvent) => {
       lastScreenWidth = 0;
       lastScreenHeight = 0;
       setPortalDetectionEnabled(enabled !== false);
-      config = {
-        codec: type === 'init_h265' ? 'hev1.1.6.L93.B0' : 'avc1.42E01F',
-        optimizeForLatency: true
-      };
+      config = type === 'init_h265' ? h265Config : { codec: 'avc1.42E01F', optimizeForLatency: true };
       break;
     case 'set_portal_detection':
       setPortalDetectionEnabled(enabled === true);
@@ -51,6 +52,17 @@ self.onmessage = (event: MessageEvent) => {
       break;
   }
 };
+
+async function probeH265Support() {
+  let supported = false;
+  try {
+    const result = await self.VideoDecoder?.isConfigSupported?.(h265Config);
+    supported = result?.supported === true;
+  } catch {
+    // A rejected configuration is not usable for Direct mode.
+  }
+  self.postMessage({ type: 'h265_support', supported });
+}
 
 function handleWsMessage(message: ArrayBuffer) {
   try {

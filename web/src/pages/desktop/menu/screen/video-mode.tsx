@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import * as api from '@/api/stream.ts';
 import { setVideoMode as setCookie } from '@/lib/localstorage.ts';
 import { getSupportedVideoModes } from '@/lib/video.ts';
-import { videoModeAtom } from '@/jotai/screen.ts';
+import { h265DirectAvailableAtom, videoModeAtom } from '@/jotai/screen.ts';
 import { MenuSubmenu } from '@/components/menu-item.tsx';
 
 const videoGroups = [
@@ -35,7 +35,7 @@ export const VideoMode = () => {
   const videoMode = useAtomValue(videoModeAtom);
   const [loadingMode, setLoadingMode] = useState('');
 
-  const supportedVideoModes = getSupportedVideoModes();
+  const supportedVideoModes = getSupportedVideoModes(useAtomValue(h265DirectAvailableAtom));
 
   async function update(mode: string) {
     if (loadingMode || mode === videoMode || !supportedVideoModes.includes(mode)) return;
