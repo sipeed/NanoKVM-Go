@@ -2,6 +2,11 @@ package config
 
 import "log"
 
+const (
+	DefaultCertFile = "/etc/kvm/server.crt"
+	DefaultKeyFile  = "/etc/kvm/server.key"
+)
+
 var defaultConfig = &Config{
 	Proto: "https",
 	Port: Port{
@@ -9,8 +14,8 @@ var defaultConfig = &Config{
 		Https: 443,
 	},
 	Cert: Cert{
-		Crt: "/etc/kvm/server.crt",
-		Key: "/etc/kvm/server.key",
+		Crt: DefaultCertFile,
+		Key: DefaultKeyFile,
 	},
 	Logger: Logger{
 		Level: "info",
