@@ -488,25 +488,33 @@ func TestRedirectTargetFallsBackForUntrustedExternalRequestHost(t *testing.T) {
 	}
 }
 
-func TestRedirectTargetAllowsTrustedExternalRequestHost(t *testing.T) {
+func TestRedirectTargetPrefersOnlyExplicitlyTrustedHost(t *testing.T) {
 	oldTrustedHosts := redirectTrustedHosts
-	redirectTrustedHosts = func() []string {
-		return []string{"kvm.example.com"}
+	redirectTrustedHosts = func() []string { return []string{"kvm.example.com"} }
+	t.Cleanup(func() { redirectTrustedHosts = oldTrustedHosts })
+
+	const localIP = "192.0.2.10"
+	tests := []struct {
+		name string
+		host string
+		want string
+	}{
+		{"trusted hostname", "KVM.Example.COM.:80", "KVM.Example.COM."},
+		{"unlisted subdomain", "other.kvm.example.com:80", localIP},
+		{"implicit LAN hostname", "nanokvm.local:80", localIP},
 	}
-	t.Cleanup(func() {
-		redirectTrustedHosts = oldTrustedHosts
-	})
-
-	req := httptest.NewRequest(http.MethodGet, "http://kvm.example.com/poc-path?x=1", nil)
-	req.Host = "kvm.example.com"
-	req = req.WithContext(context.WithValue(req.Context(), http.LocalAddrContextKey, &net.TCPAddr{
-		IP:   net.IPv4zero,
-		Port: 80,
-	}))
-
-	target := redirectTarget(req, ":443")
-	if target != "https://kvm.example.com/poc-path?x=1" {
-		t.Fatalf("unexpected redirect target: %s", target)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "http://localhost/a%2Fb?x=1", nil)
+			req.Host = tt.host
+			req.Header.Set("X-Forwarded-Host", "kvm.example.com")
+			req = req.WithContext(context.WithValue(req.Context(), http.LocalAddrContextKey,
+				&net.TCPAddr{IP: net.ParseIP(localIP), Port: 80}))
+			want := "https://" + tt.want + ":8443/a%2Fb?x=1"
+			if got := redirectTarget(req, ":8443"); got != want {
+				t.Fatalf("redirectTarget() = %q, want %q", got, want)
+			}
+		})
 	}
 }
 
