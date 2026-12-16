@@ -930,31 +930,6 @@ try_wifi_preset_boot() {
     fi
 
     local preset_ssid="$WIFI_PRESET_SSID"
-    debug_print "[wifi] preset '$preset_ssid' found; trying boot scan"
-
-    local scan_reply scan_reply_line
-    if ! scan_reply=$(wpa_cli -i "$iface" scan 2>/dev/null); then
-        debug_print "[wifi] preset boot scan request failed; falling back" >&2
-        return 2
-    fi
-    scan_reply_line=$(last_nonempty_wpa_reply_line "$scan_reply")
-    if scan_request_is_busy "$scan_reply_line"; then
-        debug_print "[wifi] preset boot scan already in progress; waiting for its results"
-    elif ! scan_request_is_accepted "$scan_reply_line"; then
-        debug_print "[wifi] preset boot scan rejected: ${scan_reply_line:-empty reply}; falling back" >&2
-        return 2
-    fi
-
-    if ! wait_for_scan_results "$iface" >/dev/null; then
-        debug_print "[wifi] preset boot scan did not complete; falling back" >&2
-        return 2
-    fi
-
-    if ! scan_results_contain_ssid "$iface" "$preset_ssid"; then
-        debug_print "[wifi] preset SSID not in range; falling back" >&2
-        return 2
-    fi
-
     local network_id
     network_id=$(find_wifi_preset_network_id_by_ssid "$iface" "$preset_ssid" 2>/dev/null) || {
         debug_print "[wifi] preset network block missing; falling back" >&2
@@ -971,8 +946,10 @@ try_wifi_preset_boot() {
         fi
     fi
 
+    # Probe for the preset by SSID during association so hidden APs can respond.
     if ! wpa_cli_ok "$iface" disable_network all ||
         ! wpa_cli_ok "$iface" set_network "$network_id" mesh_fwding 0 ||
+        ! wpa_cli_ok "$iface" set_network "$network_id" scan_ssid 1 ||
         ! apply_sta_roaming_config "$iface" "$network_id" ||
         ! wpa_cli_ok "$iface" save_config ||
         ! wpa_cli_ok "$iface" enable_network "$network_id" ||
@@ -2255,24 +2232,6 @@ format_scan_results() {
     return 0
 }
 
-scan_results_contain_ssid() {
-    local iface="$1"
-    local target_ssid="$2"
-    local scan_output bssid frequency signal flags raw_ssid rest decoded
-
-    scan_output=$(wpa_cli -i "$iface" scan_results 2>/dev/null) || return 1
-    while IFS=$'\t' read -r bssid frequency signal flags raw_ssid rest; do
-        [[ "$frequency" =~ ^[0-9]+$ ]] || continue
-        if [[ -n "$rest" ]]; then
-            raw_ssid+=$'\t'"$rest"
-        fi
-        decoded=$(decode_wpa_ssid "$raw_ssid" 2>/dev/null || printf '%s' "$raw_ssid")
-        [[ "$decoded" == "$target_ssid" ]] && return 0
-    done <<<"$scan_output"
-
-    return 1
-}
-
 wpa_cli_ok() {
     local iface="$1"
     shift
@@ -2881,7 +2840,8 @@ connect_wifi() {
     fi
 
     if ! wpa_cli_ok "$WIFI_IFACE" disable_network all ||
-        ! wpa_cli_ok "$WIFI_IFACE" set_network "$network_id" mesh_fwding 0; then
+        ! wpa_cli_ok "$WIFI_IFACE" set_network "$network_id" mesh_fwding 0 ||
+        ! wpa_cli_ok "$WIFI_IFACE" set_network "$network_id" scan_ssid 1; then
         [[ "$created_network" == "true" ]] && wpa_cli_ok "$WIFI_IFACE" remove_network "$network_id" || true
         return 1
     fi
@@ -3054,7 +3014,7 @@ connect_enterprise_wifi() {
 
     start_service
 
-    if [[ ! -S "/var/run/wpa_supplicant/${WIFI_IFACE}" ]]; then
+    if ! wpa_control_socket_exists "$WIFI_IFACE"; then
         echo "[wifi] wpa_supplicant socket not found for $WIFI_IFACE" >&2
         return 1
     fi
@@ -3109,7 +3069,8 @@ connect_enterprise_wifi() {
     esac
 
     if ! wpa_cli_ok "$WIFI_IFACE" disable_network all ||
-        ! wpa_cli_ok "$WIFI_IFACE" set_network "$id" mesh_fwding 0; then
+        ! wpa_cli_ok "$WIFI_IFACE" set_network "$id" mesh_fwding 0 ||
+        ! wpa_cli_ok "$WIFI_IFACE" set_network "$id" scan_ssid 1; then
         wpa_cli_ok "$WIFI_IFACE" remove_network "$id" || true
         return 1
     fi
@@ -3803,10 +3764,11 @@ preset_save_wifi() {
         return 1
     fi
 
-    if ! set_wifi_preset_network_marker "$WIFI_IFACE" "$network_id" ||
+    if ! wpa_cli_ok "$WIFI_IFACE" set_network "$network_id" scan_ssid 1 ||
+        ! set_wifi_preset_network_marker "$WIFI_IFACE" "$network_id" ||
         ! wpa_cli_ok "$WIFI_IFACE" disable_network "$network_id"; then
         wpa_cli_ok "$WIFI_IFACE" remove_network "$network_id" || true
-        debug_print "[wifi] failed to identify the new preset network" >&2
+        debug_print "[wifi] failed to configure the new preset network" >&2
         return 1
     fi
 
