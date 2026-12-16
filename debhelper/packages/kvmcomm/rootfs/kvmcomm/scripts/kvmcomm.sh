@@ -22,7 +22,7 @@ readonly TARGETS=(
     "${APP_ROOT}/vin/kvm_vin"
     "${APP_ROOT}/ui/kvm_ui"
 )
-readonly REQUIRED_FIRMWARE_VERSION="v1.0.10"
+readonly REQUIRED_FIRMWARE_VERSION="v1.0.11"
 
 declare -A CHILD_PIDS=()
 declare -A FAIL_COUNTS=()
