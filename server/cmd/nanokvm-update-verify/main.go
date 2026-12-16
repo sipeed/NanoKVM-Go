@@ -117,12 +117,13 @@ func runBundle(args []string, stdout, stderr io.Writer) int {
 
 func runFirmware(args []string, stdout, stderr io.Writer) int {
 	if err := validateStrictModeArgs(args, map[string]bool{
-		"metadata":           false,
-		"artifact":           false,
-		"keyring":            false,
-		"current-version":    false,
-		"requested-version":  false,
-		"allow-same-version": true,
+		"metadata":              false,
+		"artifact":              false,
+		"keyring":               false,
+		"current-version":       false,
+		"requested-version":     false,
+		"allow-same-version":    true,
+		"require-signed-policy": true,
 	}); err != nil {
 		fmt.Fprintln(stderr, "invalid Firmware arguments")
 		return exitPolicy
@@ -135,6 +136,7 @@ func runFirmware(args []string, stdout, stderr io.Writer) int {
 	currentVersion := flags.String("current-version", "", "currently installed version")
 	requestedVersion := flags.String("requested-version", "", "exact requested version")
 	allowSameVersion := flags.Bool("allow-same-version", false, "allow an explicit same-version Firmware reinstall")
+	requireSignedPolicy := flags.Bool("require-signed-policy", false, "require the signed in-archive Firmware update policy")
 	if err := flags.Parse(args); err != nil {
 		return exitPolicy
 	}
@@ -156,9 +158,10 @@ func runFirmware(args []string, stdout, stderr io.Writer) int {
 		*metadataPath,
 		keys,
 		updateverify.FirmwarePolicy{
-			RequestedVersion: *requestedVersion,
-			CurrentVersion:   *currentVersion,
-			AllowSameVersion: *allowSameVersion,
+			RequestedVersion:    *requestedVersion,
+			CurrentVersion:      *currentVersion,
+			AllowSameVersion:    *allowSameVersion,
+			RequireSignedPolicy: *requireSignedPolicy,
 		},
 	)
 	if err != nil {

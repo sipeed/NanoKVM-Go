@@ -412,32 +412,44 @@ release asks its reviewers twice: once to sign and once to publish.
 
 ## Firmware Update Signing
 
-Firmware is signed independently after the final `.tar.gz` has been produced.
-Generate its metadata with the same release key ring:
+Before packing a release, generate `firmware/update-policy.json` and
+`b2sum.txt` in the staging directory containing `firmware/` and `overlay/`.
+The default policy is `{"updateUboot":false}`. The v1.0.11 example opts in to
+updating U-Boot by including `firmware/u-boot_signed.bin` and passing
+`--update-uboot` to both the checksum generator and the signer. Omit the
+flag from both commands to skip U-Boot.
+
+```bash
+# From the staging directory, with REPO pointing to the NanoKVM-Go checkout
+version=1.0.11
+bash "$REPO/debhelper/packages/kvmcomm/rootfs/kvmcomm/scripts/firmware_update.sh" \
+  gen_b2sum --update-uboot
+tar --format=ustar -czf "/offline/artifacts/axera_firmware_v${version}.tar.gz" \
+  b2sum.txt firmware overlay
+```
+
+Sign the completed archive from the repository root using the release key ring.
 
 ```bash
 python3 support/scripts/package_firmware.py \
-  --version <firmware-version> \
-  --archive /offline/artifacts/axera_firmware_v<firmware-version>.tar.gz \
+  --version "$version" \
+  --update-uboot \
+  --archive "/offline/artifacts/axera_firmware_v${version}.tar.gz" \
   --signing-key /offline/path/update-signing.pem \
   --keyring build/update-keys.json \
-  --output /publish/firmware_<firmware-version>.json
+  --output "/publish/firmware_${version}.json"
 ```
 
-By default the metadata contains `"updateUboot": false`, so the updater skips
-U-Boot even when the signed archive contains a U-Boot image. Add
-`--update-uboot` only when that release is intended to install the archive's
-U-Boot image; it emits `"updateUboot": true`. This is an explicit opt-in.
-
-The generated metadata embeds the signature:
+The signing tool checks the policy against the selected option and mirrors
+`updateUboot` in the external metadata for existing clients.
 
 ```json
 {
-  "version": "1.0.6",
-  "name": "axera_firmware_v1.0.6.tar.gz",
+  "version": "1.0.11",
+  "name": "axera_firmware_v1.0.11.tar.gz",
   "sha512": "<Base64 SHA-512>",
   "size": 12345678,
-  "updateUboot": false,
+  "updateUboot": true,
   "signature": {
     "schema": 1,
     "algorithm": "ed25519",
@@ -455,15 +467,20 @@ the `.tar.gz` plus `firmware_<version>.json`; do not publish a
 separate from `build.py release`: the archive is an external input and the
 private key is never copied into `build/`.
 
-`updateUboot` is also outside the current signature input because the JSON is
-not signed. It controls only whether the updater installs the U-Boot image
-already contained in the signed archive; it does not permit replacement of that
-image. Upgrade the device verifier/updater to a version that understands this
-field before publishing such metadata. On the new updater, both a missing field
-and the generated default `false` skip U-Boot. An older updater rejects metadata
-that contains this new field, while its legacy behavior for metadata without
-the field is to update U-Boot. Do not publish this metadata until the device
-updater has been upgraded.
+The signed policy must be a regular file of at most 4096 bytes containing one
+JSON boolean named `updateUboot`. The verifier reads it from the authenticated
+archive and rejects a conflicting external value. The installer only copies
+`overlay/` into the root filesystem. The temporary policy file is cleaned up
+with the extracted archive.
+
+The updater tries HTTPS first. On a connection or TLS failure it can retry
+the whole pair over HTTP from the same channel. The HTTP path passes
+`--require-signed-policy` to the verifier before extraction and on cache
+publication. Legacy archives without the policy retain the external flag
+(default `false`) for HTTPS, local installation and existing caches.
+Devices running 0.2.x can install the new verifier and updater together in the
+`kvmcomm` package through an application update. Publish the firmware pair
+before the application that requires it.
 
 ## Signing-Key Boundary
 

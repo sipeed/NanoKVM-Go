@@ -791,6 +791,7 @@ class FirmwareUpdateTrustTest(unittest.TestCase):
         self.assertNotIn(" -k", f" {logs['curl']}")
 
         curl_calls = logs["curl"].splitlines()
+        self.assertTrue(all(url.startswith("https://") for url in curl_calls))
         stable_metadata = next(
             index
             for index, call in enumerate(curl_calls)
@@ -823,12 +824,47 @@ class FirmwareUpdateTrustTest(unittest.TestCase):
             self.assertTrue(call.startswith("preview|preview|firmware "), call)
             self.assertIn("--requested-version 1.0.1", call)
 
+    def test_http_fallback_restarts_the_pair_and_requires_signed_policy(self) -> None:
+        for mode in ("tls-metadata", "tls-archive"):
+            with self.subTest(mode=mode):
+                result, logs = self.run_firmware_command(
+                    ["fetch", "v1.0.1"], curl_mode=mode,
+                    extra_env={"FIRMWARE_NETWORK_WAIT_SECONDS": "5"},
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("network wait timeout", result.stdout)
+                requests = logs["curl"].splitlines()
+                base = "cdn.sipeed.com/nanokvm-go/v2/firmware"
+                self.assertTrue(requests[0].startswith("https://"))
+                self.assertEqual(requests[-2:], [
+                    f"http://{base}/firmware_1.0.1.json",
+                    f"http://{base}/axera_firmware_v1.0.1.tar.gz",
+                ])
+                if mode == "tls-archive":
+                    self.assertIn(f"https://{base}/axera_firmware_v1.0.1.tar.gz", requests)
+                verifier_calls = logs["verifier"].splitlines()
+                self.assertEqual(len(verifier_calls), 2)
+                for call in verifier_calls:
+                    self.assertIn("--require-signed-policy", call)
+                self.assertTrue(logs["cache_target_exists"])
+
+    def test_http_fallback_rejects_legacy_policy_before_extraction(self) -> None:
+        result, logs = self.run_firmware_command(
+            ["fetch", "v1.0.1"], curl_mode="tls-metadata",
+            extra_env={"LEGACY_ARCHIVE": "true"},
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--require-signed-policy", logs["verifier"])
+        self.assertEqual(logs["tar"], "")
+        self.assertFalse(logs["cache_target_exists"])
+
     def test_firmware_verification_failure_never_extracts_or_publishes(self) -> None:
         result, logs = self.run_firmware_command(
             ["fetch", "v1.0.1"], verifier_exit="25"
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(len(logs["verifier"].splitlines()), 2)
+        self.assertNotIn("http://", logs["curl"])
         self.assertEqual(logs["tar"], "")
         self.assertFalse(logs["cache_target_exists"])
 
@@ -1346,11 +1382,16 @@ class FirmwareUpdateTrustTest(unittest.TestCase):
                     case "$1" in
                         -o) output="$2"; shift 2 ;;
                         --connect-timeout|--max-time|--max-filesize) shift 2 ;;
+                        --proto) proto="$2"; shift 2 ;;
                         -*) shift ;;
                         *) url="$1"; shift ;;
                     esac
                 done
                 printf '%s\n' "$url" >>"$CURL_LOG"
+                [ "$proto" = "=${url%%:*}" ] || exit 91
+                case "$CURL_MODE:$url" in
+                    tls-metadata:https://*.json|tls-archive:https://*.tar.gz) exit 60 ;;
+                esac
                 if [ "$CURL_MODE" = "fail" ]; then
                     exit 22
                 fi
@@ -1388,6 +1429,7 @@ class FirmwareUpdateTrustTest(unittest.TestCase):
                         --requested-version) requested="$2"; shift 2 ;;
                         --current-version) current="$2"; shift 2 ;;
                         --allow-same-version) allow_same=true; shift ;;
+                        --require-signed-policy) require_policy=true; shift ;;
                         --keyring) shift 2 ;;
                         *) shift ;;
                     esac
@@ -1398,6 +1440,9 @@ class FirmwareUpdateTrustTest(unittest.TestCase):
                     "$metadata_origin" "$artifact_origin" "$original" \
                     >>"$VERIFIER_LOG"
                 [ "$metadata_origin" = "$artifact_origin" ] || exit 25
+                if [ "${LEGACY_ARCHIVE:-false}" = true ] && [ "${require_policy:-false}" = true ]; then
+                    exit 30
+                fi
                 [ "$VERIFIER_EXIT" = "0" ] || exit "$VERIFIER_EXIT"
                 if [ -n "$current" ] && [ "$current" = "$requested" ] && \
                    [ "$allow_same" != "true" ]; then

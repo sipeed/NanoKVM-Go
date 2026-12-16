@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import stat
+import sys
 import tarfile
 import tempfile
 import zlib
@@ -33,6 +34,7 @@ MAX_ARCHIVE_ENVELOPE_BYTES = MAX_ARCHIVE_EXPANDED_BYTES + (8 << 20)
 MAX_ARCHIVE_PATH_BYTES = 256
 MAX_ARCHIVE_PATH_COMPONENT_BYTES = 255
 MAX_VERSION_FILE_BYTES = 4096
+MAX_POLICY_FILE_BYTES = 4096
 MAX_B2SUM_FILE_BYTES = 1 << 20
 MAX_UINT64 = (1 << 64) - 1
 MAX_XZ_MEMORY_BYTES = 128 << 20
@@ -49,6 +51,7 @@ VERSION_TOKEN_PATTERN = re.compile(
 )
 B2SUM_LINE_PATTERN = re.compile(r"^([0-9a-f]{128})  (.+)$")
 REQUIRED_VERSION_PATH = "overlay/boot/ver"
+UPDATE_POLICY_PATH = "firmware/update-policy.json"
 REQUIRED_B2SUM_PATH = "b2sum.txt"
 
 
@@ -97,8 +100,8 @@ def parse_args() -> argparse.Namespace:
         "--update-uboot",
         action="store_true",
         help=(
-            "Set updateUboot=true in the metadata. The default is false; "
-            "this policy field is not covered by the archive signature."
+            "Opt in to U-Boot updates. Must match firmware/update-policy.json "
+            "in the final archive. The default is false."
         ),
     )
     parser.add_argument(
@@ -471,12 +474,28 @@ def validate_tar_end_padding(stream: BinaryIO) -> None:
         raise SystemExit("Firmware tar archive has unaligned end padding")
 
 
-def validate_uncompressed_tar(tar_path: Path, expected_version: str) -> None:
+def parse_update_policy(data: bytes) -> bool:
+    def single_field(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        if len(pairs) != 1:
+            raise ValueError("expected just one field")
+        return dict(pairs)
+
+    try:
+        policy = json.loads(data.decode("utf-8"), object_pairs_hook=single_field)
+    except (ValueError, RecursionError) as exc:
+        raise SystemExit(f"invalid {UPDATE_POLICY_PATH}: {exc}") from exc
+    if not isinstance(policy, dict) or not isinstance(policy.get("updateUboot"), bool):
+        raise SystemExit(f"{UPDATE_POLICY_PATH} requires a boolean updateUboot")
+    return policy["updateUboot"]
+
+
+def validate_uncompressed_tar(tar_path: Path, expected_version: str) -> bool | None:
     seen = set()
     member_kinds: Dict[str, str] = {}
     actual_checksums: Dict[str, str] = {}
     version_data: bytes | None = None
     b2sum_data: bytes | None = None
+    update_uboot: bool | None = None
     entry_count = 0
     expanded_size = 0
 
@@ -543,6 +562,8 @@ def validate_uncompressed_tar(tar_path: Path, expected_version: str) -> None:
                 expanded_size += member.size
 
                 if kind == "directory":
+                    if name == UPDATE_POLICY_PATH:
+                        raise SystemExit(f"{UPDATE_POLICY_PATH} must be a regular file")
                     if member.size != 0:
                         raise SystemExit(
                             f"firmware archive directory has non-zero size: {name}"
@@ -551,7 +572,13 @@ def validate_uncompressed_tar(tar_path: Path, expected_version: str) -> None:
                     continue
                 member_kinds[name] = "file"
 
-                if name == REQUIRED_VERSION_PATH:
+                if name == UPDATE_POLICY_PATH:
+                    policy_data = read_bounded_file(
+                        archive, member.size, MAX_POLICY_FILE_BYTES, name
+                    )
+                    update_uboot = parse_update_policy(policy_data)
+                    actual_checksums[name] = hashlib.blake2b(policy_data).hexdigest()
+                elif name == REQUIRED_VERSION_PATH:
                     version_data = read_bounded_file(
                         archive,
                         member.size,
@@ -605,6 +632,7 @@ def validate_uncompressed_tar(tar_path: Path, expected_version: str) -> None:
     for name, actual_digest in actual_checksums.items():
         if declared_checksums[name] != actual_digest:
             raise SystemExit(f"b2sum.txt checksum mismatch: {name}")
+    return update_uboot
 
 
 def validate_firmware_archive(
@@ -613,7 +641,7 @@ def validate_firmware_archive(
     expected_version: str,
     *,
     envelope_limit: int = MAX_ARCHIVE_ENVELOPE_BYTES,
-) -> None:
+) -> bool | None:
     private_directory = Path(
         tempfile.mkdtemp(
             prefix=f".{archive_path.name}.tar-",
@@ -629,7 +657,7 @@ def validate_firmware_archive(
             tar_path,
             envelope_limit,
         )
-        validate_uncompressed_tar(tar_path, expected_version)
+        return validate_uncompressed_tar(tar_path, expected_version)
     finally:
         shutil.rmtree(private_directory, ignore_errors=True)
 
@@ -791,7 +819,15 @@ def metadata_from_snapshot(
         )
 
     ensure_keyring_matches(signing_key, keyring)
-    validate_firmware_archive(snapshot.path, actual_format, version)
+    signed_policy = validate_firmware_archive(snapshot.path, actual_format, version)
+    if signed_policy is None:
+        print(
+            f"Legacy archive without {UPDATE_POLICY_PATH}. HTTP fallback requires "
+            "a signed policy. Run firmware_update.sh gen_b2sum before packing new releases.",
+            file=sys.stderr,
+        )
+    elif signed_policy != update_uboot:
+        raise SystemExit(f"--update-uboot setting conflicts with {UPDATE_POLICY_PATH}")
     return {
         "version": version,
         "name": archive_path.name,

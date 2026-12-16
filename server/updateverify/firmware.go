@@ -29,9 +29,11 @@ const (
 	firmwareArchiveMaxPathBytes    = 256
 	firmwareArchiveMaxComponent    = 255
 	firmwareVersionFileMaxBytes    = int64(4096)
+	firmwarePolicyMaxBytes         = int64(4096)
 	firmwareB2SumFileMaxBytes      = int64(1 << 20)
 	firmwareTarBlockBytes          = 512
 	firmwareVersionPath            = "overlay/boot/ver"
+	firmwarePolicyPath             = "firmware/update-policy.json"
 	firmwareB2SumPath              = "b2sum.txt"
 	firmwareSignatureAlgorithm     = "ed25519"
 	firmwareArchiveGzipMagicFirst  = byte(0x1f)
@@ -42,9 +44,10 @@ const (
 // archive. Downgrades are intentionally allowed; only an ordinary same-version
 // installation is rejected unless the caller explicitly opts in.
 type FirmwarePolicy struct {
-	RequestedVersion string
-	CurrentVersion   string
-	AllowSameVersion bool
+	RequestedVersion    string
+	CurrentVersion      string
+	AllowSameVersion    bool
+	RequireSignedPolicy bool
 }
 
 // FirmwareMetadata is the strict external metadata document for one final
@@ -55,14 +58,12 @@ type FirmwareMetadata struct {
 	Name    string `json:"name"`
 	SHA512  string `json:"sha512"`
 	Size    int64  `json:"size"`
-	// UpdateUboot is an unsigned external policy hint. Nil means false.
+	// Legacy clients read this mirror. New archives bind the decision inside the tar.
 	UpdateUboot *bool      `json:"updateUboot,omitempty"`
 	Signature   *Signature `json:"signature"`
 }
 
-// VerifiedFirmwareArtifact contains the authenticated archive identity plus the
-// strictly typed external update policy. UpdateUboot is deliberately unsigned:
-// the existing signature authenticates the archive bytes, not the metadata.
+// VerifiedFirmwareArtifact contains the archive identity and effective install policy.
 type VerifiedFirmwareArtifact struct {
 	Version     string
 	Name        string
@@ -168,8 +169,18 @@ func VerifyFirmwareArtifact(
 			nil,
 		)
 	}
-	if err := validateFirmwareGzipArchive(artifact, metadata.Version); err != nil {
+	signedUpdateUboot, err := validateFirmwareGzipArchive(artifact, metadata.Version)
+	if err != nil {
 		return VerifiedFirmwareArtifact{}, invalid("invalid Firmware archive", err)
+	}
+	updateUboot := metadata.UpdateUboot != nil && *metadata.UpdateUboot
+	if signedUpdateUboot != nil {
+		if metadata.UpdateUboot != nil && updateUboot != *signedUpdateUboot {
+			return VerifiedFirmwareArtifact{}, policyError("Firmware updateUboot conflicts with the signed policy", nil)
+		}
+		updateUboot = *signedUpdateUboot
+	} else if policy.RequireSignedPolicy {
+		return VerifiedFirmwareArtifact{}, policyError("Firmware archive lacks a signed update policy", nil)
 	}
 	if err := enforceFirmwarePolicy(metadata.Version, policy); err != nil {
 		return VerifiedFirmwareArtifact{}, err
@@ -187,7 +198,7 @@ func VerifyFirmwareArtifact(
 		Size:        metadata.Size,
 		SHA512:      metadata.SHA512,
 		KeyID:       metadata.Signature.KeyID,
-		UpdateUboot: metadata.UpdateUboot != nil && *metadata.UpdateUboot,
+		UpdateUboot: updateUboot,
 	}, nil
 }
 
@@ -286,7 +297,8 @@ func validateCanonicalFirmwareVersion(version string) error {
 	return nil
 }
 
-func validateFirmwareGzipArchive(artifact []byte, expectedVersion string) error {
+// A nil decision identifies a legacy archive. An explicit false is signed.
+func validateFirmwareGzipArchive(artifact []byte, expectedVersion string) (*bool, error) {
 	return validateFirmwareGzipArchiveWithLimits(
 		artifact,
 		expectedVersion,
@@ -298,26 +310,26 @@ func validateFirmwareGzipArchiveWithLimits(
 	artifact []byte,
 	expectedVersion string,
 	limits firmwareArchiveLimits,
-) error {
+) (*bool, error) {
 	if limits.maxEntries <= 0 || limits.maxFile <= 0 ||
 		limits.maxExpanded <= 0 || limits.maxEnvelope <= 0 {
-		return fmt.Errorf("Firmware archive verification limits are invalid")
+		return nil, fmt.Errorf("Firmware archive verification limits are invalid")
 	}
 	if len(artifact) < 2 ||
 		artifact[0] != firmwareArchiveGzipMagicFirst ||
 		artifact[1] != firmwareArchiveGzipMagicSecond {
-		return fmt.Errorf("Firmware archive is not gzip data")
+		return nil, fmt.Errorf("Firmware archive is not gzip data")
 	}
 
 	compressed := bytes.NewReader(artifact)
 	reader, err := gzip.NewReader(compressed)
 	if err != nil {
-		return fmt.Errorf("open Firmware gzip stream: %w", err)
+		return nil, fmt.Errorf("open Firmware gzip stream: %w", err)
 	}
 	reader.Multistream(false)
 
 	limited := &io.LimitedReader{R: reader, N: limits.maxEnvelope + 1}
-	validationErr := validateFirmwareTar(limited, expectedVersion, limits)
+	updateUboot, validationErr := validateFirmwareTar(limited, expectedVersion, limits)
 	if limited.N == 0 {
 		validationErr = fmt.Errorf(
 			"Firmware archive decompressed envelope exceeds %d bytes",
@@ -326,80 +338,84 @@ func validateFirmwareGzipArchiveWithLimits(
 	}
 	closeErr := reader.Close()
 	if validationErr != nil {
-		return validationErr
+		return nil, validationErr
 	}
 	if closeErr != nil {
-		return fmt.Errorf("close Firmware gzip stream: %w", closeErr)
+		return nil, fmt.Errorf("close Firmware gzip stream: %w", closeErr)
 	}
 	if compressed.Len() != 0 {
-		return fmt.Errorf("Firmware gzip archive contains trailing bytes or multiple streams")
+		return nil, fmt.Errorf("Firmware gzip archive contains trailing bytes or multiple streams")
 	}
-	return nil
+	return updateUboot, nil
 }
 
 func validateFirmwareTar(
 	reader io.Reader,
 	expectedVersion string,
 	limits firmwareArchiveLimits,
-) error {
+) (*bool, error) {
 	seen := make(map[string]struct{})
 	kinds := make(map[string]firmwareMemberKind)
 	actualChecksums := make(map[string][blake2b.Size]byte)
 	var versionData []byte
 	var b2sumData []byte
+	var updateUboot *bool
 	var entries int64
 	var expanded int64
 
 	for {
 		block, err := readFirmwareTarBlock(reader, "header")
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if isZeroFirmwareTarBlock(block) {
 			endBlock, err := readFirmwareTarBlock(reader, "end-of-archive marker")
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if !isZeroFirmwareTarBlock(endBlock) {
-				return fmt.Errorf("Firmware tar archive has an invalid end marker")
+				return nil, fmt.Errorf("Firmware tar archive has an invalid end marker")
 			}
 			if err := validateFirmwareTarEndPadding(reader); err != nil {
-				return err
+				return nil, err
 			}
 			break
 		}
 
 		entries++
 		if entries > limits.maxEntries {
-			return fmt.Errorf("Firmware archive entry count exceeds %d", limits.maxEntries)
+			return nil, fmt.Errorf("Firmware archive entry count exceeds %d", limits.maxEntries)
 		}
 		header, kind, err := parseDirectFirmwareTarHeader(block)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		name, err := validateFirmwareMemberName(
 			header.Name,
 			kind == firmwareMemberDirectory,
 		)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if _, duplicate := seen[name]; duplicate {
-			return fmt.Errorf("duplicate Firmware archive member path %q", name)
+			return nil, fmt.Errorf("duplicate Firmware archive member path %q", name)
 		}
 		seen[name] = struct{}{}
 
 		if header.Size < 0 || header.Size > limits.maxFile {
-			return fmt.Errorf("Firmware archive member %q exceeds the file size limit", name)
+			return nil, fmt.Errorf("Firmware archive member %q exceeds the file size limit", name)
 		}
 		if header.Size > limits.maxExpanded-expanded {
-			return fmt.Errorf("Firmware archive expanded size exceeds %d", limits.maxExpanded)
+			return nil, fmt.Errorf("Firmware archive expanded size exceeds %d", limits.maxExpanded)
 		}
 		expanded += header.Size
 
 		if kind == firmwareMemberDirectory {
+			if name == firmwarePolicyPath {
+				return nil, fmt.Errorf("%s must be a regular file", name)
+			}
 			if header.Size != 0 {
-				return fmt.Errorf("Firmware archive directory %q has non-zero size", name)
+				return nil, fmt.Errorf("Firmware archive directory %q has non-zero size", name)
 			}
 			kinds[name] = kind
 			continue
@@ -407,6 +423,20 @@ func validateFirmwareTar(
 		kinds[name] = kind
 
 		switch name {
+		case firmwarePolicyPath:
+			data, readErr := readFirmwareTarMember(reader, header.Size, firmwarePolicyMaxBytes, name)
+			if readErr != nil {
+				return nil, readErr
+			}
+			var fields map[string]*bool
+			if err := strictUnmarshal(data, &fields); err != nil {
+				return nil, fmt.Errorf("invalid %s: %w", name, err)
+			}
+			updateUboot = fields["updateUboot"]
+			if len(fields) != 1 || updateUboot == nil {
+				return nil, fmt.Errorf("%s requires exactly one boolean updateUboot", name)
+			}
+			actualChecksums[name] = blake2b.Sum512(data)
 		case firmwareVersionPath:
 			versionData, err = readFirmwareTarMember(
 				reader,
@@ -428,22 +458,22 @@ func validateFirmwareTar(
 			actualChecksums[name], err = hashFirmwareTarMember(reader, header.Size)
 		}
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if err := readFirmwareTarMemberPadding(reader, header.Size); err != nil {
-			return err
+			return nil, err
 		}
 	}
 
 	for name, kind := range kinds {
 		if (name == "firmware" || name == "overlay") && kind != firmwareMemberDirectory {
-			return fmt.Errorf("Firmware archive root %q must be a directory", name)
+			return nil, fmt.Errorf("Firmware archive root %q must be a directory", name)
 		}
 		parts := strings.Split(name, "/")
 		for index := 1; index < len(parts); index++ {
 			parent := strings.Join(parts[:index], "/")
 			if kinds[parent] == firmwareMemberFile {
-				return fmt.Errorf(
+				return nil, fmt.Errorf(
 					"Firmware archive file %q conflicts with descendant %q",
 					parent,
 					name,
@@ -452,31 +482,31 @@ func validateFirmwareTar(
 		}
 	}
 	if versionData == nil {
-		return fmt.Errorf("Firmware archive is missing %s", firmwareVersionPath)
+		return nil, fmt.Errorf("Firmware archive is missing %s", firmwareVersionPath)
 	}
 	if b2sumData == nil {
-		return fmt.Errorf("Firmware archive is missing %s", firmwareB2SumPath)
+		return nil, fmt.Errorf("Firmware archive is missing %s", firmwareB2SumPath)
 	}
 	if err := validateFirmwareInternalVersion(versionData, expectedVersion); err != nil {
-		return err
+		return nil, err
 	}
 	declaredChecksums, err := parseFirmwareB2Sum(b2sumData)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(declaredChecksums) != len(actualChecksums) {
-		return fmt.Errorf("Firmware b2sum file set does not match archive files")
+		return nil, fmt.Errorf("Firmware b2sum file set does not match archive files")
 	}
 	for name, actual := range actualChecksums {
 		declared, ok := declaredChecksums[name]
 		if !ok {
-			return fmt.Errorf("Firmware b2sum is missing archive member %q", name)
+			return nil, fmt.Errorf("Firmware b2sum is missing archive member %q", name)
 		}
 		if subtle.ConstantTimeCompare(actual[:], declared[:]) != 1 {
-			return fmt.Errorf("Firmware b2sum checksum does not match %q", name)
+			return nil, fmt.Errorf("Firmware b2sum checksum does not match %q", name)
 		}
 	}
-	return nil
+	return updateUboot, nil
 }
 
 func readFirmwareTarBlock(reader io.Reader, label string) ([]byte, error) {

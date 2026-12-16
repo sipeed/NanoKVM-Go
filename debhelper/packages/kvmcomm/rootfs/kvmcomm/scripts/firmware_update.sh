@@ -4,6 +4,7 @@
 # Firmware directory structure for firmware update script:
 #
 # firmware/
+# ├─ update-policy.json                                     # Signed U-Boot decision
 # ├─ u-boot_signed.bin                                      # U-Boot binary
 # ├─ boot_signed.bin                                        # Bootloader binary
 # └─ AX620Q_emmc_arm32_k419_sipeed_nanoagent_signed.dtb
@@ -13,7 +14,7 @@
 # └─ boot/configs                                           # Configuration file
 #
 # Usage:
-# ./firmware_update.sh gen_b2sum        # Generate b2sum.txt
+# ./firmware_update.sh gen_b2sum [--update-uboot] # Generate policy and b2sum.txt
 # ./firmware_update.sh fetch <version>  # Fetch firmware package from CDN
 # ./firmware_update.sh update <version> # Verify/cache/flash firmware
 # ./firmware_update.sh update --allow-same-version <version> # Explicit manual CDN reinstall
@@ -89,6 +90,15 @@ normalize_firmware_version() {
     printf '%s\n' "$version"
 }
 
+# Only connection and TLS errors qualify. HTTP status, local I/O, size and
+# verification failures must never cause a downgrade.
+firmware_transport_error() {
+    case "$1" in
+        5|6|7|28|35|52|55|56|60) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 wait_for_network() {
     local probe_path="$1"
     local start_time=$SECONDS
@@ -100,9 +110,16 @@ wait_for_network() {
     while ((elapsed < NETWORK_WAIT_SECONDS)); do
         for base in "${CDN_URLS[@]}"; do
             probe_url="${base}/${probe_path}"
-            if curl -sSL --connect-timeout 3 --max-time 5 \
+            if curl -q -sSL --proto '=https' --connect-timeout 3 --max-time 5 \
+                --max-filesize "$FIRMWARE_METADATA_MAX_BYTES" \
                 -o /dev/null "$probe_url" 2>/dev/null; then
                 echo "Firmware download endpoint is reachable after ${elapsed}s: $probe_url"
+                return 0
+            elif firmware_transport_error "$?" && \
+                curl -q -sS --proto '=http' --connect-timeout 3 --max-time 5 \
+                    --max-filesize "$FIRMWARE_METADATA_MAX_BYTES" \
+                    -o /dev/null "${probe_url/#https:/http:}" 2>/dev/null; then
+                echo "Firmware endpoint responds over HTTP. Retrying HTTPS for the download."
                 return 0
             fi
         done
@@ -146,6 +163,7 @@ verify_firmware_pair() {
     local artifact_path="$2"
     local requested_version="$3"
     local allow_same_version="$4"
+    local require_signed_policy="${5:-false}"
     local current_version=""
     local verifier_args=()
     local output=""
@@ -179,6 +197,9 @@ verify_firmware_pair() {
         --keyring "$UPDATE_KEYRING"
         --requested-version "$requested_version"
     )
+    if [ "$require_signed_policy" = "true" ]; then
+        verifier_args+=(--require-signed-policy)
+    fi
     if [ -n "$current_version" ]; then
         verifier_args+=(--current-version "$current_version")
         if [ "$allow_same_version" = "true" ]; then
@@ -212,12 +233,26 @@ verify_firmware_pair() {
 
 gen_b2sum() {
     local out_file="b2sum.txt"
-    echo "Generating checksums for firmware and overlay files..."
-    : > "$out_file"
-
-    if [ -d "firmware" ] || [ -d "overlay" ]; then
-        find firmware overlay -type f 2>/dev/null | sort | xargs b2sum > "$out_file"
+    local update_uboot=false
+    if [ "$#" -eq 1 ] && [ "$1" = "--update-uboot" ]; then
+        update_uboot=true
+    elif [ "$#" -ne 0 ]; then
+        echo "Usage: $0 gen_b2sum [--update-uboot]" >&2
+        return 1
     fi
+    if [ -L firmware ] || [ ! -d overlay ] || [ -L overlay ]; then
+        echo "Run gen_b2sum in the firmware package staging directory" >&2
+        return 1
+    fi
+    mkdir -p firmware
+    local temp_file
+    temp_file=$(mktemp .firmware-policy.XXXXXX)
+    printf '{"updateUboot":%s}\n' "$update_uboot" > "$temp_file"
+    mv -fT -- "$temp_file" firmware/update-policy.json
+    echo "Generating checksums for firmware and overlay files..."
+    temp_file=$(mktemp .firmware-sums.XXXXXX)
+    find firmware overlay -type f -print0 | LC_ALL=C sort -z | xargs -0 b2sum > "$temp_file"
+    mv -fT -- "$temp_file" "$out_file"
 
     echo "b2sum have been saved to $out_file ($(wc -l < "$out_file") files)"
 }
@@ -824,6 +859,7 @@ prepare_firmware_pair() {
     local pair_dir="$1"
     local version="$2"
     local allow_same_version="$3"
+    local require_signed_policy="${4:-false}"
     local metadata_path="${pair_dir}/firmware_${version}.json"
     local archive_path="${pair_dir}/axera_firmware_v${version}.tar.gz"
     local verified_update_uboot="false"
@@ -838,7 +874,7 @@ prepare_firmware_pair() {
         return 1
     fi
     if ! verify_firmware_pair \
-        "$metadata_path" "$archive_path" "$version" "$allow_same_version"; then
+        "$metadata_path" "$archive_path" "$version" "$allow_same_version" "$require_signed_policy"; then
         return 1
     fi
     verified_update_uboot="$VERIFIED_FIRMWARE_UPDATE_UBOOT"
@@ -892,6 +928,7 @@ publish_firmware_cache() {
     local candidate_dir="$1"
     local version="$2"
     local allow_same_version="$3"
+    local require_signed_policy="${4:-false}"
     local target_dir="${CACHE_BASE_DIR}/firmware_${version}"
     local candidate_update_uboot="${FIRMWARE_UPDATE_UBOOT:-false}"
     local cached_update_uboot="false"
@@ -900,7 +937,7 @@ publish_firmware_cache() {
         verify_firmware_pair \
             "${target_dir}/firmware_${version}.json" \
             "${target_dir}/axera_firmware_v${version}.tar.gz" \
-            "$version" "$allow_same_version" >/dev/null; then
+            "$version" "$allow_same_version" "$require_signed_policy" >/dev/null; then
         cached_update_uboot="$VERIFIED_FIRMWARE_UPDATE_UBOOT"
         if [ "$cached_update_uboot" = "$candidate_update_uboot" ]; then
             echo "Existing signed firmware cache remains trusted"
@@ -924,7 +961,7 @@ publish_firmware_cache() {
             ! verify_firmware_pair \
                 "${target_dir}/firmware_${version}.json" \
                 "${target_dir}/axera_firmware_v${version}.tar.gz" \
-                "$version" "$allow_same_version" >/dev/null; then
+                "$version" "$allow_same_version" "$require_signed_policy" >/dev/null; then
             echo "Error: Published firmware cache failed verification; rolling back"
             if ! mv -T --exchange --no-copy -- "$candidate_dir" "$target_dir"; then
                 echo "Error: Failed to restore previous firmware cache"
@@ -941,7 +978,7 @@ publish_firmware_cache() {
             ! verify_firmware_pair \
                 "${target_dir}/firmware_${version}.json" \
                 "${target_dir}/axera_firmware_v${version}.tar.gz" \
-                "$version" "$allow_same_version" >/dev/null; then
+                "$version" "$allow_same_version" "$require_signed_policy" >/dev/null; then
             echo "Error: Published firmware cache failed verification"
             if ! mv -T --no-copy -- "$target_dir" "$candidate_dir"; then
                 echo "Error: Failed to withdraw invalid firmware cache"
@@ -974,76 +1011,93 @@ download_file_with_retries() {
     local retry_delay=1
     local attempt=0
     local partial="${destination}.part"
+    local curl_status
+    local curl_options=(-q -fsSL --proto '=https')
+    if [[ "$url" == http://* ]]; then
+        # Only the explicit fallback can use cleartext. Never follow an HTTP redirect.
+        curl_options=(-q -fsS --proto '=http')
+    fi
 
-    rm -f -- "$destination" "$partial"
+    rm -f -- "$destination" "$partial" || return 1
     for ((attempt=1; attempt<=retries; attempt++)); do
-        if curl -fsSL \
+        if curl "${curl_options[@]}" \
             --connect-timeout "$connect_timeout" \
             --max-time "$total_timeout" \
             --max-filesize "$max_bytes" \
             "$url" \
             -o "$partial"; then
-            chmod 0600 -- "$partial"
-            mv -T --no-copy -- "$partial" "$destination"
+            chmod 0600 -- "$partial" || return 1
+            mv -T --no-copy -- "$partial" "$destination" || return 1
             return 0
+        else
+            curl_status=$?
         fi
-        rm -f -- "$partial"
+        rm -f -- "$partial" || return 1
+        # A bad clock can make every TLS certificate appear invalid at boot.
+        if [ "$curl_status" -eq 60 ]; then
+            break
+        fi
         if [ "$attempt" -lt "$retries" ]; then
             sleep "$retry_delay"
         fi
     done
-    return 1
+    return "$curl_status"
+}
+
+download_firmware_pair() {
+    local base="$1" candidate_dir="$2" version="$3"
+    local metadata_name="firmware_${version}.json"
+    local archive_name="axera_firmware_v${version}.tar.gz"
+    local archive_budget
+
+    # A transport switch always restarts the pair, including the metadata.
+    rm -rf -- "$candidate_dir" || return 1
+    install -d -m 0700 -- "$candidate_dir" || return 1
+    echo "Trying signed firmware pair from: $base"
+    download_file_with_retries "${base}/${metadata_name}" \
+        "${candidate_dir}/${metadata_name}" "$FIRMWARE_METADATA_MAX_BYTES" 5 30 || return $?
+    archive_budget=$(download_budget) || return 1
+    download_file_with_retries "${base}/${archive_name}" \
+        "${candidate_dir}/${archive_name}" "$archive_budget" 15 300
 }
 
 fetch_firmware_pair_from_cdn() {
     local requested="$1"
     local allow_same_version="$2"
     local version=""
-    local metadata_name=""
-    local archive_name=""
     local base=""
     local candidate_dir=""
-    local archive_budget=""
+    local require_signed_policy download_status
 
     version=$(normalize_firmware_version "$requested") || return 1
-    metadata_name="firmware_${version}.json"
-    archive_name="axera_firmware_v${version}.tar.gz"
 
-    if ! wait_for_network "$metadata_name"; then
+    if ! wait_for_network "firmware_${version}.json"; then
         echo "Continuing firmware download attempt after network wait timeout"
     fi
     if ! create_work_dir; then
         return 1
     fi
 
+    candidate_dir="${ACTIVE_WORK_DIR}/firmware_${version}"
     for base in "${CDN_URLS[@]}"; do
-        candidate_dir="${ACTIVE_WORK_DIR}/firmware_${version}"
-        rm -rf -- "$candidate_dir" "${ACTIVE_WORK_DIR}/extracted"
-        install -d -m 0700 -- "$candidate_dir"
-
-        echo "Trying signed firmware pair from: $base"
-        if ! download_file_with_retries \
-            "${base}/${metadata_name}" \
-            "${candidate_dir}/${metadata_name}" \
-            "$FIRMWARE_METADATA_MAX_BYTES" 5 30; then
-            echo "Failed to download firmware metadata from: $base"
-            continue
-        fi
-        archive_budget=$(download_budget) || return 1
-        if ! download_file_with_retries \
-            "${base}/${archive_name}" \
-            "${candidate_dir}/${archive_name}" \
-            "$archive_budget" 15 300; then
-            echo "Failed to download firmware archive from: $base"
-            continue
+        rm -rf -- "${ACTIVE_WORK_DIR}/extracted"
+        require_signed_policy=false
+        download_status=0
+        download_firmware_pair "$base" "$candidate_dir" "$version" || download_status=$?
+        if [ "$download_status" -ne 0 ]; then
+            firmware_transport_error "$download_status" || continue
+            base="${base/#https:/http:}"
+            require_signed_policy=true
+            echo "HTTPS transport failed. HTTP requires a signed in-archive update policy."
+            download_firmware_pair "$base" "$candidate_dir" "$version" || continue
         fi
         if ! prepare_firmware_pair \
-            "$candidate_dir" "$version" "$allow_same_version"; then
+            "$candidate_dir" "$version" "$allow_same_version" "$require_signed_policy"; then
             echo "Signed firmware pair from $base failed verification"
             continue
         fi
         if ! publish_firmware_cache \
-            "$candidate_dir" "$version" "$allow_same_version"; then
+            "$candidate_dir" "$version" "$allow_same_version" "$require_signed_policy"; then
             continue
         fi
         echo "Signed firmware pair is ready from: $base"
@@ -1136,7 +1190,7 @@ case "${1:-}" in
         ;;
     gen_b2sum)
         echo "Generating b2sum ..."
-        gen_b2sum
+        gen_b2sum "${@:2}"
         ;;
     fetch)
         if [ "$#" -ne 2 ]; then
@@ -1173,7 +1227,7 @@ case "${1:-}" in
         ;;
     *)
         echo "usage:"
-        echo "  $0 gen_b2sum"
+        echo "  $0 gen_b2sum [--update-uboot]"
         echo "  $0 fetch <version>"
         echo "  $0 update <version>"
         echo "  $0 update --allow-same-version <version>"

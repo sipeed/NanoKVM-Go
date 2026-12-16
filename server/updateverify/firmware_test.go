@@ -261,7 +261,7 @@ func assertFirmwareArchiveInvalid(
 	version, errorMatch string,
 ) {
 	t.Helper()
-	err := validateFirmwareGzipArchive(artifact, version)
+	_, err := validateFirmwareGzipArchive(artifact, version)
 	if err == nil {
 		t.Fatal("expected invalid Firmware archive")
 	}
@@ -353,8 +353,7 @@ func TestVerifyFirmwareArtifactAppliesUnsignedUpdateUbootPolicy(t *testing.T) {
 		t.Fatal("missing updateUboot must default to false")
 	}
 
-	// The same archive and embedded signature must verify for both values because
-	// updateUboot is intentionally outside the existing archive signature.
+	// Legacy packages are still usable over HTTPS and for local installations.
 	for _, updateUboot := range []bool{false, true} {
 		metadata.UpdateUboot = &updateUboot
 		writeFirmwareTestMetadata(t, metadataPath, metadata)
@@ -365,6 +364,50 @@ func TestVerifyFirmwareArtifactAppliesUnsignedUpdateUbootPolicy(t *testing.T) {
 		if verified.UpdateUboot != updateUboot {
 			t.Fatalf("verified UpdateUboot = %t, want %t", verified.UpdateUboot, updateUboot)
 		}
+		_, err = VerifyFirmwareArtifact(archivePath, metadataPath, keys, FirmwarePolicy{RequireSignedPolicy: true})
+		if Kind(err) != ErrorPolicy {
+			t.Fatalf("legacy archive over HTTP: got %v, want a policy error", err)
+		}
+	}
+}
+
+func TestVerifyFirmwareSignedUpdatePolicy(t *testing.T) {
+	directory := firmwareTestDirectory(t)
+	publicKey, privateKey, keyID := firmwareTestKey(t)
+	keys := KeyRing{keyID: publicKey}
+	for _, decision := range []bool{false, true} {
+		entries := validFirmwareTestEntries([]byte("v1.0.2"), map[string][]byte{
+			firmwarePolicyPath: []byte(fmt.Sprintf(`{"updateUboot":%t}`, decision)),
+		})
+		artifact := firmwareTestGzip(t, firmwareTestTar(t, entries))
+		metadata := firmwareTestMetadata(t, "1.0.2", "axera_firmware_v1.0.2.tar.gz", artifact, privateKey, keyID)
+		archivePath, metadataPath := writeFirmwareTestCase(t, directory, metadata, artifact)
+		for _, mirror := range []*bool{nil, &decision} {
+			metadata.UpdateUboot = mirror
+			writeFirmwareTestMetadata(t, metadataPath, metadata)
+			got, err := VerifyFirmwareArtifact(archivePath, metadataPath, keys, FirmwarePolicy{RequireSignedPolicy: true})
+			if err != nil || got.UpdateUboot != decision {
+				t.Fatalf("signed updateUboot=%t: got %+v, %v", decision, got, err)
+			}
+		}
+		conflict := !decision
+		metadata.UpdateUboot = &conflict
+		writeFirmwareTestMetadata(t, metadataPath, metadata)
+		if _, err := VerifyFirmwareArtifact(archivePath, metadataPath, keys, FirmwarePolicy{}); Kind(err) != ErrorPolicy {
+			t.Fatalf("conflicting metadata accepted for signed updateUboot=%t: %v", decision, err)
+		}
+	}
+}
+
+func TestRejectMalformedFirmwarePolicy(t *testing.T) {
+	for _, policy := range []string{
+		"", "null", "{}", `{"updateUboot":null}`, `{"updateUboot":"true"}`,
+		`{"updateUboot":0}`, `{"updateuboot":true}`, `{"updateUboot":false,"extra":true}`,
+		`{"updateUboot":true,"updateUboot":true}`, `{"updateUboot":false}{}`,
+		`{"updateUboot":true}` + strings.Repeat(" ", int(firmwarePolicyMaxBytes)),
+	} {
+		entries := validFirmwareTestEntries([]byte("v1.0.2"), map[string][]byte{firmwarePolicyPath: []byte(policy)})
+		assertFirmwareArchiveInvalid(t, firmwareTestGzip(t, firmwareTestTar(t, entries)), "1.0.2", firmwarePolicyPath)
 	}
 }
 
@@ -1561,7 +1604,7 @@ func TestValidateFirmwareArchiveEnforcesResourceLimits(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			err := validateFirmwareGzipArchiveWithLimits(artifact, "1.0.2", test.limits)
+			_, err := validateFirmwareGzipArchiveWithLimits(artifact, "1.0.2", test.limits)
 			if err == nil || !strings.Contains(err.Error(), test.errorMatch) {
 				t.Fatalf("error = %v, want substring %q", err, test.errorMatch)
 			}

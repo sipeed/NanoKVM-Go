@@ -245,6 +245,7 @@ func TestRunFirmwareOutputsUnsignedUpdateUbootPolicy(t *testing.T) {
 	if !bytes.Equal(changedOutput, want) {
 		t.Fatalf("Firmware stdout = %q, want %q", changedOutput, want)
 	}
+	assertExitWithoutStdout(t, append(args, "--require-signed-policy"), exitPolicy)
 }
 
 func TestRunFirmwarePolicyForbiddenFlagsAndSignatureExit(t *testing.T) {

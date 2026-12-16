@@ -247,6 +247,56 @@ def valid_entries(
 
 
 class PackageFirmwareTest(unittest.TestCase):
+    def test_staged_policy_is_checksummed_and_matches_signing_options(self) -> None:
+        updater = (
+            REPOSITORY_ROOT
+            / "debhelper/packages/kvmcomm/rootfs/kvmcomm/scripts/firmware_update.sh"
+        )
+        with repository_temporary_directory() as directory:
+            root = Path(directory)
+            key = root / "test.pem"
+            write_fixed_test_key(key)
+            ring = root / "keys.json"
+            update_signing.write_keyring(key, ring)
+            (root / "overlay/boot").mkdir(parents=True)
+            (root / "overlay/boot/ver").write_text("v1.0.2\n", encoding="utf-8")
+            (root / "firmware").mkdir()
+            (root / "firmware/u-boot_signed.bin").write_bytes(b"test image")
+            archive = root / "axera_firmware_v1.0.2.tar.gz"
+            for enabled in (True, False):
+                command = ["bash", str(updater), "gen_b2sum"]
+                if enabled:
+                    command.append("--update-uboot")
+                subprocess.run(command, cwd=root, check=True, capture_output=True)
+                policy = (root / package_firmware.UPDATE_POLICY_PATH).read_bytes()
+                self.assertEqual(json.loads(policy), {"updateUboot": enabled})
+                with tarfile.open(archive, "w:gz", format=tarfile.USTAR_FORMAT) as tar:
+                    for name in ("firmware", "overlay", "b2sum.txt"):
+                        tar.add(root / name, arcname=name)
+                metadata = package_firmware.generate_firmware_metadata(
+                    "1.0.2", archive, key, ring, update_uboot=enabled
+                )
+                self.assertIs(metadata["updateUboot"], enabled)
+                with self.assertRaisesRegex(SystemExit, "conflicts"):
+                    package_firmware.generate_firmware_metadata(
+                        "1.0.2", archive, key, ring, update_uboot=not enabled
+                    )
+
+    def test_rejects_invalid_signed_update_policy(self) -> None:
+        with repository_temporary_directory() as directory:
+            archive = Path(directory) / "axera_firmware_v1.0.2.tar.gz"
+            for content in (
+                b"{}", b"null", b'{"updateUboot":null}', b'{"updateUboot":"true"}',
+                b'{"updateUboot":1}', b'{"updateuboot":true}',
+                b'{"updateUboot":false,"extra":true}',
+                b'{"updateUboot":true,"updateUboot":true}',
+                b'{"updateUboot":true}' + b" " * package_firmware.MAX_POLICY_FILE_BYTES,
+            ):
+                entries = valid_entries(extra_files={package_firmware.UPDATE_POLICY_PATH: content})
+                archive.write_bytes(make_archive(entries))
+                with self.assertRaisesRegex(SystemExit, "update-policy.json"):
+                    package_firmware.validate_firmware_archive(archive, "gz", "1.0.2")
+
     def test_gzip_metadata_matches_fixed_artifact_vector(self) -> None:
         vector = firmware_vector()
         archive_bytes = base64.b64decode(vector["artifact"], validate=True)
