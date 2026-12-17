@@ -106,8 +106,8 @@ security:
         trustedOrigins:
             - "https://kvm.example.com"
     redirect:
-        # Extra Host values allowed when redirecting HTTP to HTTPS. Add the
-        # public reverse-proxy host here when it is not a local/LAN host name.
+        # For HTTP-to-HTTPS redirects, a matching Host overrides the local
+        # connection IP. List exact hostnames without a scheme, port, or path.
         trustedHosts:
             - "kvm.example.com"
     download:
