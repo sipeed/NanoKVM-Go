@@ -59,6 +59,7 @@ func TestTraceHubAcceptsReplacementDebugClient(t *testing.T) {
 	hub.Publish(TraceRecord{Stage: "second"})
 	readDebugRecord(t, second, "second")
 	_ = second.Close()
+	hub.Close()
 
 	if hub.DeliveredDebugRecords() != 2 || hub.DroppedDebugRecords() != 0 {
 		t.Fatalf(
