@@ -2,6 +2,12 @@
 
 Notable changes to NanoKVM-Go, with the newest version first.
 
+## 0.2.8 - 2026-12-17
+
+- Improve connections to hidden Wi-Fi networks, including networks configured before startup.
+- Allow firmware downloads to retry over HTTP when HTTPS cannot connect, including before the device clock syncs. The retry requires a signed firmware package that covers the U-Boot update setting.
+- Require firmware v1.0.11.
+
 ## 0.2.7 - 2026-11-05
 
 - Support custom HTTP/HTTPS update servers with persistent settings and stable and preview channels.

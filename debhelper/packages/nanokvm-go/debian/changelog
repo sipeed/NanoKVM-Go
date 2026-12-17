@@ -1,3 +1,10 @@
+nanokvm-go (0.2.8) unstable; urgency=medium
+
+  * Synchronize the package version with kvmcomm 0.2.8 for the Wi-Fi
+    and firmware update fixes.
+
+ -- Sipeed <support@sipeed.com>  Thu, 17 Dec 2026 16:23:36 +0800
+
 nanokvm-go (0.2.7) unstable; urgency=medium
 
   * Support custom HTTP/HTTPS update servers with persistent settings and
