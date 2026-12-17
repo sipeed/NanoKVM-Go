@@ -9,10 +9,6 @@ readonly LOG_FILE="${LOG_DIR}/nanokvm-go.log"
 readonly TARGETS=(
     "${APP_ROOT}/server/NanoKVM-Server"
 )
-readonly HTTPS_CRT=(
-    "/etc/kvm/server.key"
-    "/etc/kvm/server.crt"
-)
 
 declare -A CHILD_PIDS=()
 declare -A FAIL_COUNTS=()
@@ -44,75 +40,9 @@ graceful_stop() {
     exit 0
 }
 
-makesure_https_crt() {
-    local need_delete=0
-    local crt_mod=""
-    local key_mod=""
-
-    if ! command -v openssl >/dev/null 2>&1; then
-        echo "$(date) - openssl not found" >>"$LOG_FILE"
-        exit 1
-    fi
-
-    echo "$(date) - Starting certificate verification..." >>"$LOG_FILE"
-
-    for cert in "${HTTPS_CRT[@]}"; do
-        if [ ! -f "$cert" ]; then
-            echo "$(date) - Certificate file not found: $cert" >>"$LOG_FILE"
-            need_delete=1
-        fi
-    done
-
-    if [ $need_delete -eq 0 ]; then
-        if ! openssl x509 -in /etc/kvm/server.crt -noout -text >/dev/null 2>&1; then
-            echo "$(date) - Invalid certificate: /etc/kvm/server.crt" >>"$LOG_FILE"
-            need_delete=1
-        fi
-
-        if ! openssl rsa -in /etc/kvm/server.key -check -noout >/dev/null 2>&1; then
-            echo "$(date) - Invalid private key: /etc/kvm/server.key" >>"$LOG_FILE"
-            need_delete=1
-        fi
-
-        if [ $need_delete -eq 0 ]; then
-            crt_mod=$(openssl x509 -noout -modulus -in /etc/kvm/server.crt 2>/dev/null | openssl md5)
-            key_mod=$(openssl rsa -noout -modulus -in /etc/kvm/server.key 2>/dev/null | openssl md5)
-            if [ "$crt_mod" != "$key_mod" ]; then
-                echo "$(date) - Certificate and private key do not match" >>"$LOG_FILE"
-                need_delete=1
-            fi
-        fi
-    fi
-
-    if [ $need_delete -eq 1 ]; then
-        echo "$(date) - Invalid or missing certificates, initiating cleanup..." >>"$LOG_FILE"
-
-        for cert in "${HTTPS_CRT[@]}"; do
-            if [ -e "$cert" ]; then
-                rm -f "$cert" && echo "$(date) - Deleted: $cert" >>"$LOG_FILE"
-            fi
-        done
-
-        echo "$(date) - Generating new SSL certificates..." >>"$LOG_FILE"
-        if ! openssl req -x509 -newkey rsa:2048 \
-            -keyout /etc/kvm/server.key \
-            -out /etc/kvm/server.crt \
-            -days 3650 -nodes -subj "/CN=localhost" >>"$LOG_FILE" 2>&1; then
-            echo "$(date) - Failed to generate SSL certificates" >>"$LOG_FILE"
-            exit 1
-        fi
-        sync
-        echo "$(date) - SSL certificates generated successfully" >>"$LOG_FILE"
-    else
-        echo "$(date) - All certificates valid" >>"$LOG_FILE"
-    fi
-}
-
 #==================== main ====================#
 mkdir -p "$LOG_DIR"
 echo "$(date) - Starting nanokvm-go service" >>"$LOG_FILE"
-
-makesure_https_crt
 
 trap graceful_stop SIGTERM SIGINT
 

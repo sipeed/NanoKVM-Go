@@ -1,15 +1,23 @@
 package main
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
 	"log"
+	"math/big"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -166,7 +174,14 @@ func run() error {
 		log.Printf("Starting HTTP server on %s\n", httpAddr)
 		return newPublicHTTPServer(httpAddr, r).ListenAndServe()
 	} else {
+		cert, err := loadServerCertificate(conf.Cert, config.Cert{Crt: config.DefaultCertFile, Key: config.DefaultKeyFile})
+		if err != nil {
+			return err
+		}
+
 		httpsAddr := fmt.Sprintf(":%d", conf.Port.Https)
+		srv := newPublicHTTPServer(httpsAddr, r)
+		srv.TLSConfig = &tls.Config{Certificates: []tls.Certificate{cert}}
 		log.Printf("Starting HTTPS server on %s, %s\n", httpAddr, httpsAddr)
 
 		go func() {
@@ -175,8 +190,88 @@ func run() error {
 			}
 		}()
 
-		return newPublicHTTPServer(httpsAddr, r).ListenAndServeTLS(conf.Cert.Crt, conf.Cert.Key)
+		return srv.ListenAndServeTLS("", "")
 	}
+}
+
+func loadServerCertificate(paths, defaults config.Cert) (tls.Certificate, error) {
+	if paths == defaults {
+		// Lstat treats a dangling symlink as an existing entry, not a missing file.
+		_, certErr := os.Lstat(paths.Crt)
+		if certErr != nil && !errors.Is(certErr, os.ErrNotExist) {
+			return tls.Certificate{}, certErr
+		}
+		_, keyErr := os.Lstat(paths.Key)
+		if keyErr != nil && !errors.Is(keyErr, os.ErrNotExist) {
+			return tls.Certificate{}, keyErr
+		}
+		if certErr != nil && keyErr != nil {
+			if err := bootstrapServerCertificate(paths.Crt, paths.Key); err != nil {
+				return tls.Certificate{}, fmt.Errorf("bootstrap default TLS certificate: %w", err)
+			}
+		}
+	}
+
+	cert, err := tls.LoadX509KeyPair(paths.Crt, paths.Key)
+	if err != nil {
+		return tls.Certificate{}, fmt.Errorf("load TLS certificate %q and key %q: %w", paths.Crt, paths.Key, err)
+	}
+	return cert, nil
+}
+
+func bootstrapServerCertificate(certFile, keyFile string) error {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		return err
+	}
+	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 127))
+	if err != nil {
+		return err
+	}
+	serial.SetBit(serial, 127, 1)
+	now := time.Now()
+	template := &x509.Certificate{
+		SerialNumber: serial,
+		Subject:      pkix.Name{CommonName: "localhost"},
+		NotBefore:    now,
+		NotAfter:     now.Add(3650 * 24 * time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		return err
+	}
+
+	parent := filepath.Dir(certFile)
+	if err := os.MkdirAll(parent, 0755); err != nil {
+		return err
+	}
+	dir, err := os.MkdirTemp(parent, ".tls-")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := os.RemoveAll(dir); err != nil {
+			log.Printf("failed to remove temporary TLS files: %v", err)
+		}
+	}()
+
+	stagedCert := filepath.Join(dir, "server.crt")
+	stagedKey := filepath.Join(dir, "server.key")
+	if err := os.WriteFile(stagedCert, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0644); err != nil {
+		return err
+	}
+	if err := os.WriteFile(stagedKey, pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}), 0600); err != nil {
+		return err
+	}
+
+	// Each link publishes one complete file without replacing any existing entry.
+	// If publishing the key fails, leave the certificate in place and report the error.
+	if err := os.Link(stagedCert, certFile); err != nil {
+		return err
+	}
+	return os.Link(stagedKey, keyFile)
 }
 
 func startUIStateSocketServer() {
