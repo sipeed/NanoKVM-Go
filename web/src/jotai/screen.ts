@@ -1,4 +1,5 @@
 import { atom } from 'jotai';
+import { unwrap } from 'jotai/utils';
 
 import { VideoMode, VideoParameters, VideoStatus } from '@/types';
 import * as localstorage from '@/lib/localstorage.ts';
@@ -10,9 +11,13 @@ import {
   PortalMode,
   ScreenCropState
 } from '@/lib/screen-crop.ts';
+import { probeH265DirectSupport } from '@/lib/video.ts';
 import { inputCalibrationScreenAreaAtom } from '@/jotai/input-profile.ts';
 
 export type { PortalMode } from '@/lib/screen-crop.ts';
+
+export const h265DirectSupportAtom = atom(probeH265DirectSupport);
+export const h265DirectAvailableAtom = unwrap(h265DirectSupportAtom, () => false);
 
 export const videoModeAtom = atom<VideoMode | null>(null);
 
