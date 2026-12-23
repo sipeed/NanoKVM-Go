@@ -53,7 +53,7 @@ export const InputRegion = () => {
     <div
       ref={inputRegionRef}
       id={INPUT_REGION_ID}
-      className="pointer-events-auto absolute z-20 bg-transparent"
+      className="pointer-events-auto absolute z-20 select-none bg-transparent [-webkit-touch-callout:none]"
       style={getInputRegionStyle(host, rect)}
     />,
     host

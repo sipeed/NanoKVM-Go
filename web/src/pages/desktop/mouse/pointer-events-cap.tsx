@@ -29,10 +29,9 @@ export const PointerEventsCap = () => {
     const eventTarget = inputRegion;
     const previousTouchAction = eventTarget.style.touchAction;
     const useNativeTouchEvents = mouseMode === 'touch-screen';
-    const allowNativeTouchGestures = !useNativeTouchEvents;
     const activePointers = new Map<number, PointerEvent>();
     const eventOptions = { passive: false } as const;
-    eventTarget.style.touchAction = allowNativeTouchGestures ? 'pinch-zoom' : 'none';
+    eventTarget.style.touchAction = useNativeTouchEvents ? 'none' : 'pinch-zoom';
 
     function emit(event: CapturedInputEvent) {
       publishPointerEvent(event);
@@ -43,11 +42,7 @@ export const PointerEventsCap = () => {
       const capture = recordBrowserInputCapture((sequence, capturedAt) =>
         snapshotPointerEvent(event, sequence, capturedAt)
       );
-      if (event.pointerType === 'touch' && allowNativeTouchGestures) {
-        event.stopPropagation();
-      } else {
-        preventEvent(event);
-      }
+      preventEvent(event);
       if (event.type === 'pointerdown') {
         activePointers.set(event.pointerId, event);
         capturePointer(event.pointerId);
@@ -186,7 +181,7 @@ export const PointerEventsCap = () => {
 };
 
 function preventEvent(event: Event) {
-  event.preventDefault();
+  if (event.cancelable) event.preventDefault();
   event.stopPropagation();
 }
 
