@@ -321,6 +321,12 @@ const cz = {
       },
       title: 'Klávesnice',
       paste: 'Vložit',
+      pasteSecret: {
+        title: 'Vložit tajný text',
+        tips: 'Zde je skrytý a po odeslání se vymaže. Nejprve vyberte pole pro heslo na vzdáleném zařízení; v jiném poli bude text viditelný.',
+        singleLine: 'Jako tajný text lze odeslat pouze jeden řádek.',
+        tooLong: 'Text je příliš dlouhý. Limit je 1024 znaků.'
+      },
       tips: 'Podporovány jsou pouze standardní písmena a symboly klávesnice',
       placeholder: 'Zadejte text',
       submit: 'Odeslat',

@@ -326,6 +326,12 @@ const hu = {
       },
       title: 'Billentyűzet',
       paste: 'Beillesztés',
+      pasteSecret: {
+        title: 'Titkos szöveg beillesztése',
+        tips: 'Itt rejtve marad, és küldés után törlődik. Először jelöljön ki egy jelszómezőt a távoli eszközön; más mezőben a szöveg látható lesz.',
+        singleLine: 'Titkos szövegként csak egyetlen sor küldhető.',
+        tooLong: 'A szöveg túl hosszú. A korlát 1024 karakter.'
+      },
       tips: 'Csak a szabványos billentyűzet betűi és szimbólumai támogatottak',
       placeholder: 'Írja be',
       submit: 'Elküldés',

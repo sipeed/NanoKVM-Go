@@ -324,6 +324,12 @@ const da = {
       },
       title: 'Tastatur',
       paste: 'Indsæt',
+      pasteSecret: {
+        title: 'Indsæt hemmelig tekst',
+        tips: 'Skjules her og ryddes efter afsendelse. Vælg først et adgangskodefelt på fjernenheden; andre felter viser teksten.',
+        singleLine: 'Kun en enkelt linje kan sendes som hemmelig tekst.',
+        tooLong: 'Teksten er for lang. Grænsen er 1024 tegn.'
+      },
       tips: 'Kun standard bogstaver og symboler er understøttet',
       placeholder: 'Indtast tekst',
       submit: 'Send',

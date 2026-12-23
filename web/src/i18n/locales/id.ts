@@ -324,6 +324,12 @@ const id = {
       },
       title: 'Papan ketik',
       paste: 'Tempel',
+      pasteSecret: {
+        title: 'Tempel Teks Rahasia',
+        tips: 'Disembunyikan di sini dan dihapus setelah dikirim. Pilih kolom kata sandi di perangkat jarak jauh terlebih dahulu; kolom lain akan menampilkan teksnya.',
+        singleLine: 'Hanya satu baris yang dapat dikirim sebagai teks rahasia.',
+        tooLong: 'Teks terlalu panjang. Batasnya 1024 karakter.'
+      },
       tips: 'Hanya huruf dan simbol keyboard standar yang didukung',
       placeholder: 'Silahkan isi',
       submit: 'Kirimkan',

@@ -299,6 +299,12 @@ const zh_tw = {
       },
       title: '鍵盤',
       paste: '貼上',
+      pasteSecret: {
+        title: '貼上機密文字',
+        tips: '內容在此處隱藏，傳送後清除。請先選取遠端裝置上的密碼欄位；其他欄位會顯示內容。',
+        singleLine: '機密文字只能傳送單行內容。',
+        tooLong: '內容過長，最多 1024 個字元。'
+      },
       tips: '僅支援標準鍵盤字母和符號',
       placeholder: '請輸入內容',
       submit: '送出',

@@ -328,6 +328,12 @@ const de = {
       },
       title: 'Tastatur',
       paste: 'Einfügen',
+      pasteSecret: {
+        title: 'Geheimen Text einfügen',
+        tips: 'Wird hier verborgen und nach dem Senden gelöscht. Wählen Sie zuerst ein Passwortfeld auf dem entfernten Gerät aus; andere Felder zeigen den Text an.',
+        singleLine: 'Als geheimer Text kann nur eine einzelne Zeile gesendet werden.',
+        tooLong: 'Der Text ist zu lang. Maximal sind 1024 Zeichen möglich.'
+      },
       tips: 'Nur Standard-Tastaturbuchstaben und Symbole werden unterstützt',
       placeholder: 'Bitte eingeben',
       submit: 'Senden',
