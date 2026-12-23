@@ -324,6 +324,12 @@ const nb = {
       },
       title: 'Åpne tastatur',
       paste: 'Lim inn',
+      pasteSecret: {
+        title: 'Lim inn hemmelig tekst',
+        tips: 'Skjules her og slettes etter sending. Velg først et passordfelt på den eksterne enheten; andre felt viser teksten.',
+        singleLine: 'Bare én enkelt linje kan sendes som hemmelig tekst.',
+        tooLong: 'Teksten er for lang. Grensen er 1024 tegn.'
+      },
       tips: 'Kun vanlige tegn på tastatur er støttet',
       placeholder: 'Vennligst angi teksten du vil lime inn',
       submit: 'Lim inn',

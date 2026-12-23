@@ -326,6 +326,12 @@ const nl = {
       },
       title: 'Toetsenbord',
       paste: 'Plakken',
+      pasteSecret: {
+        title: 'Geheime tekst plakken',
+        tips: 'Hier verborgen en na verzending gewist. Selecteer eerst een wachtwoordveld op het externe apparaat; elk ander veld toont de tekst.',
+        singleLine: 'Er kan maar één regel als geheime tekst worden verzonden.',
+        tooLong: 'De tekst is te lang. De limiet is 1024 tekens.'
+      },
       tips: 'Alleen standaard toetsenbordletters en symbolen worden ondersteund',
       placeholder: 'Voer tekst in',
       submit: 'Verzenden',

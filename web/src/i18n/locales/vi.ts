@@ -316,6 +316,12 @@ const vi = {
       },
       title: 'Bàn phím',
       paste: 'Dán',
+      pasteSecret: {
+        title: 'Dán văn bản bí mật',
+        tips: 'Được ẩn tại đây và xóa sau khi gửi. Trước tiên hãy chọn ô mật khẩu trên thiết bị từ xa; các ô khác sẽ hiển thị văn bản.',
+        singleLine: 'Chỉ có thể gửi một dòng dưới dạng văn bản bí mật.',
+        tooLong: 'Văn bản quá dài. Giới hạn là 1024 ký tự.'
+      },
       tips: 'Chỉ hỗ trợ các chữ cái và ký hiệu bàn phím tiêu chuẩn',
       placeholder: 'Vui lòng nhập',
       submit: 'Gửi',

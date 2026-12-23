@@ -321,6 +321,12 @@ const pl = {
       },
       title: 'Klawiatura',
       paste: 'Wklej',
+      pasteSecret: {
+        title: 'Wklej tajny tekst',
+        tips: 'Tutaj jest ukryty i zostaje usunięty po wysłaniu. Najpierw wybierz pole hasła na urządzeniu zdalnym; każde inne pole pokaże tekst.',
+        singleLine: 'Jako tajny tekst można wysłać tylko jeden wiersz.',
+        tooLong: 'Tekst jest za długi. Limit to 1024 znaki.'
+      },
       tips: 'Tylko standardowe klawiaturowe znaki i symbole są obsługiwane.',
       placeholder: 'Proszę wprowadzić coś',
       submit: 'Prześlij',

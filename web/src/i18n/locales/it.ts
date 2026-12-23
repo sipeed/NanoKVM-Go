@@ -323,6 +323,12 @@ const it = {
       },
       title: 'Tastiera',
       paste: 'Incolla',
+      pasteSecret: {
+        title: 'Incolla testo segreto',
+        tips: 'Qui resta nascosto e viene cancellato dopo l’invio. Seleziona prima un campo password sul dispositivo remoto; qualsiasi altro campo mostrerà il testo.',
+        singleLine: 'Come testo segreto si può inviare una sola riga.',
+        tooLong: 'Il testo è troppo lungo. Il limite è di 1024 caratteri.'
+      },
       tips: 'Sono supportati solo lettere e simboli standard della tastiera',
       placeholder: 'Inserisci testo',
       submit: 'Invia',

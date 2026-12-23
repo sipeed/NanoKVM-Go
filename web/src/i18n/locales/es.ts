@@ -326,6 +326,12 @@ const es = {
       },
       title: 'Teclado',
       paste: 'Pegar',
+      pasteSecret: {
+        title: 'Pegar texto secreto',
+        tips: 'Aquí permanece oculto y se borra tras enviarlo. Seleccione primero un campo de contraseña en el dispositivo remoto; cualquier otro campo mostrará el texto.',
+        singleLine: 'Solo se puede enviar una línea como texto secreto.',
+        tooLong: 'El texto es demasiado largo. El límite es de 1024 caracteres.'
+      },
       tips: 'Solo están soportadas las letras y símbolos estándar del teclado',
       placeholder: 'Por favor, introduce el texto',
       submit: 'Enviar',

@@ -19,6 +19,7 @@
     "test:portal-detection": "node --test scripts/portal-detection.test.mjs",
     "test:page-zoom": "node --experimental-strip-types --test scripts/page-zoom.test.mjs",
     "test:keyboard-modifier-swap": "node --test scripts/keyboard-modifier-swap.test.mjs",
+    "test:paste-secret": "node --experimental-strip-types --test scripts/paste-secret.test.mjs",
     "test:login-flow": "node --test scripts/login-flow.test.mjs",
     "test:wifi-url": "node --test scripts/wifi-url.test.mjs",
     "test:wifi-visual": "node --test scripts/wifi-visual.test.mjs",

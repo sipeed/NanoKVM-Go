@@ -318,6 +318,12 @@ const en = {
       },
       title: 'Keyboard',
       paste: 'Paste',
+      pasteSecret: {
+        title: 'Paste Secret',
+        tips: 'Hidden here and cleared after sending. Select a password field on the remote device first; any other field will show the text.',
+        singleLine: 'Only a single line can be sent as a secret.',
+        tooLong: 'This text is too long. The limit is 1024 characters.'
+      },
       tips: 'Only standard keyboard letters and symbols are supported',
       placeholder: 'Please input',
       submit: 'Submit',

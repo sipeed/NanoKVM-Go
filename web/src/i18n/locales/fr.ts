@@ -326,6 +326,12 @@ const fr = {
       },
       title: 'Clavier',
       paste: 'Coller',
+      pasteSecret: {
+        title: 'Coller un texte secret',
+        tips: 'Masqué ici et effacé après l’envoi. Sélectionnez d’abord un champ de mot de passe sur l’appareil distant ; tout autre champ affichera le texte.',
+        singleLine: 'Un texte secret ne peut contenir qu’une seule ligne.',
+        tooLong: 'Le texte est trop long. La limite est de 1024 caractères.'
+      },
       tips: 'Seuls les caractères et symboles standard du clavier sont pris en charge',
       placeholder: 'Veuillez saisir',
       submit: 'Soumettre',

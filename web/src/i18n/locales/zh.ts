@@ -298,6 +298,12 @@ const zh = {
       },
       title: '键盘',
       paste: '粘贴',
+      pasteSecret: {
+        title: '粘贴密文',
+        tips: '内容在此处隐藏，发送后清除。请先选中远程设备上的密码输入框；其他输入框会显示内容。',
+        singleLine: '密文只能发送单行内容。',
+        tooLong: '内容过长，最多 1024 个字符。'
+      },
       tips: '仅支持标准字母和字符（ASCII)',
       placeholder: '请输入内容',
       submit: '确定',

@@ -7,6 +7,7 @@ import { isPreviewModeAtom } from '@/jotai/preview.ts';
 import { MenuItem } from '@/components/menu-item.tsx';
 
 import { LeaderKey } from './leader-key.tsx';
+import { PasteSecret } from './paste-secret.tsx';
 import { Paste } from './paste.tsx';
 import { Shortcuts } from './shortcuts';
 import { SwapCommandCtrl } from './swap-command-ctrl.tsx';
@@ -19,6 +20,7 @@ export const Keyboard = () => {
   const content = (
     <div className="flex flex-col space-y-1">
       <Paste />
+      <PasteSecret />
       <VirtualKeyboard />
       <SwapCommandCtrl />
       <Shortcuts />
