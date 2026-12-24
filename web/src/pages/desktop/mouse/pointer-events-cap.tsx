@@ -3,6 +3,7 @@ import { useAtomValue } from 'jotai';
 
 import { getInputRegionElement, subscribeInputRegion } from '@/lib/input-region.ts';
 import { InputSource, type BrowserPointerCapture } from '@/lib/input-router.ts';
+import { handleScreenPress } from '@/lib/screen-press.ts';
 import { mouseModeAtom } from '@/jotai/mouse.ts';
 import { isPreviewModeAtom } from '@/jotai/preview.ts';
 
@@ -38,6 +39,7 @@ export const PointerEventsCap = () => {
     }
 
     function handlePointerEvent(event: PointerEvent) {
+      if (event.type === 'pointerdown') handleScreenPress();
       if (useNativeTouchEvents && event.pointerType === 'touch') return;
       const capture = recordBrowserInputCapture((sequence, capturedAt) =>
         snapshotPointerEvent(event, sequence, capturedAt)
