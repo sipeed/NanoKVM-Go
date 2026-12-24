@@ -128,6 +128,28 @@ memory/OCR calls keep their existing JSON text content and structured-result con
 
 ## Control and Media Tools
 
+### `get_status`
+
+Reports the video signal and the mouse mode. It only reads state and takes no arguments.
+
+Result:
+
+```json
+{
+  "video": { "signal": "ok", "width": 1920, "height": 1080 },
+  "pointer": { "mode": "absolute", "state": "ready" }
+}
+```
+
+| Field | Notes |
+| --- | --- |
+| `video.signal` | `ok`, `none`, `changing` (new resolution or size not settled; try again), `error` (the receiver cannot read the resolution), or `unknown` (no known status available). `none` looks the same for an unplugged cable and a sleeping host. |
+| `video.width`, `video.height` | Size of the incoming signal. In pixels, before any Portal crop. Present only when `signal` is `ok`. |
+| `pointer.mode` | `absolute`, `digitizer-stylus`, `touch-screen`, or `unknown`. Absolute mouse tools need `absolute`. |
+| `pointer.state` | `ready`, `switching` (keyboard and mouse are blocked; try again in a few seconds), `failed` (keyboard and mouse are blocked after a failed switch; the user must reset HID or switch the mode again), or `unknown`. It does not check the USB connection. |
+
+`ok` means a signal is arriving, not that the picture is changing. Use `screenshot` to see it.
+
 ### `type_text`
 
 Types short ASCII text into the remote host.
@@ -497,6 +519,7 @@ Expected tool names:
 
 ```text
 click_mouse
+get_status
 move_mouse
 press_keys
 screenshot
