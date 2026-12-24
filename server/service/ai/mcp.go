@@ -143,6 +143,7 @@ func NewMCPHandler() http.Handler {
 
 func registerTools(server *mcp.Server, remote *Remote, limiter *toolRateLimiter) map[string]struct{} {
 	names := make(map[string]struct{})
+	registerControlTool(names, server, &mcp.Tool{Name: "get_status", Description: "Read whether a video signal arrives from the remote host and which mouse mode is active, without changing anything. Use it when a screenshot fails or looks wrong, or when keyboard or mouse input fails or has no effect.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(bool)}}, getStatusHandler(limiter))
 	registerControlTool(names, server, &mcp.Tool{Name: "type_text", Description: "Type short text into the remote host"}, typeTextHandler(remote, limiter))
 	registerControlTool(names, server, &mcp.Tool{Name: "press_keys", Description: "Press one keyboard shortcut on the remote host"}, pressKeysHandler(remote, limiter))
 	registerControlTool(names, server, &mcp.Tool{Name: "move_mouse", Description: "Move the remote mouse pointer. Absolute x/y are normalized coordinates (0.0-1.0, never pixels) inside the screenshot content area, which is the de-letterboxed frame the screenshot tool returns."}, moveMouseHandler(remote, limiter))
@@ -162,6 +163,15 @@ func registerControlTool[In, Out any](names map[string]struct{}, server *mcp.Ser
 	}
 	names[tool.Name] = struct{}{}
 	mcp.AddTool(server, tool, handler)
+}
+
+func getStatusHandler(limiter *toolRateLimiter) mcp.ToolHandlerFor[struct{}, StatusResult] {
+	return func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, StatusResult, error) {
+		if err := checkRate(limiter, "get_status"); err != nil {
+			return nil, StatusResult{}, err
+		}
+		return nil, currentStatus(), nil
+	}
 }
 
 func typeTextHandler(remote *Remote, limiter *toolRateLimiter) mcp.ToolHandlerFor[TypeTextParams, TypeTextResult] {
