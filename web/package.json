@@ -45,7 +45,7 @@
     "test:fullscreen": "node --test scripts/fullscreen.test.mjs",
     "test:screen-timelapse-recording": "node --test scripts/screen-timelapse-recording.test.mjs",
     "test:screen-timelapse-delete": "node --test scripts/screen-timelapse-delete.test.mjs",
-    "test:input-router": "node --experimental-strip-types --test scripts/input-router.test.mjs scripts/input-suspension.test.mjs scripts/input-viewport.test.mjs scripts/input-profile.test.mjs scripts/pointer-mode.test.mjs scripts/pointer-mode-probe.test.mjs scripts/webhid-input.test.mjs scripts/webhid-runtime.test.mjs scripts/touchscreen-report.test.mjs scripts/input-router-device-probe.test.mjs scripts/input-router-browser-probe.test.mjs scripts/input-router-firefox-probe.test.mjs scripts/input-router-linux-uhid-probe.test.mjs scripts/input-debug-dashboard.test.mjs scripts/virtual-keyboard-release.test.mjs",
+    "test:input-router": "node --experimental-strip-types --test scripts/input-router.test.mjs scripts/screen-press.test.mjs scripts/input-suspension.test.mjs scripts/input-viewport.test.mjs scripts/input-profile.test.mjs scripts/pointer-mode.test.mjs scripts/pointer-mode-probe.test.mjs scripts/webhid-input.test.mjs scripts/webhid-runtime.test.mjs scripts/touchscreen-report.test.mjs scripts/input-router-device-probe.test.mjs scripts/input-router-browser-probe.test.mjs scripts/input-router-firefox-probe.test.mjs scripts/input-router-linux-uhid-probe.test.mjs scripts/input-debug-dashboard.test.mjs scripts/virtual-keyboard-release.test.mjs",
     "validate:input-target": "node scripts/input-target-observer-validate.mjs",
     "probe:input-router": "node scripts/input-router-device-probe.mjs",
     "probe:input-router-browser": "node scripts/input-router-browser-probe.mjs",

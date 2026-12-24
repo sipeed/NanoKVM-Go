@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { useAtom } from 'jotai';
 
+import { handleScreenPress } from '@/lib/screen-press.ts';
 import { screenViewportPanAtom } from '@/jotai/screen.ts';
 import { useResponsiveDevice } from '@/hooks/useResponsiveDevice.ts';
 
@@ -117,6 +118,7 @@ const ScreenViewportContent = ({
     };
     viewport.setPointerCapture(event.pointerId);
     viewport.style.cursor = 'grabbing';
+    handleScreenPress();
     event.preventDefault();
   }
 
