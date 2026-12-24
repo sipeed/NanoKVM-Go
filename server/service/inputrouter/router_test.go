@@ -2,6 +2,7 @@ package inputrouter
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"os"
@@ -169,6 +170,43 @@ func TestRouterEncodesRelativePointer(t *testing.T) {
 	want := []byte{0x03, 0x7f, 0x81, 0xfe}
 	if !bytes.Equal(output.report, want) {
 		t.Fatalf("report = %v, want %v", output.report, want)
+	}
+}
+
+func TestRouterDropsAKeyPressThatEndsWhileItWaits(t *testing.T) {
+	output := &fakeOutput{}
+	router := New(output, NewTraceHub(16))
+	key := []byte{0x02, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00}
+	stopped := errors.New("stopped")
+	ctx, cancel := context.WithCancelCause(context.Background())
+
+	result := make(chan error, 1)
+	router.dispatch.Lock() // another input is being sent
+	go func() { result <- router.RouteVirtualKeyPress(ctx, 1, key) }()
+	// It is counted after the first check, so only the check at its turn can stop it.
+	for deadline := time.Now().Add(5 * time.Second); router.received.Load() == 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			router.dispatch.Unlock()
+			t.Fatal("the key did not reach the router")
+		}
+	}
+	cancel(stopped)
+	router.dispatch.Unlock()
+	if err := <-result; !errors.Is(err, stopped) || len(output.writes) != 0 {
+		t.Fatalf("error = %v, writes = %v, want %v and no writes", err, output.writes, stopped)
+	}
+	traces := router.Traces().Snapshot(16)
+	if len(traces) != 2 || traces[1].Stage != "canceled" || traces[1].Error != stopped.Error() {
+		t.Fatalf("traces = %+v, want the key and that it was canceled", traces)
+	}
+	if err := router.RouteVirtualKeyPress(ctx, 1, key); !errors.Is(err, stopped) {
+		t.Fatalf("key after the stop: error = %v, want %v", err, stopped)
+	}
+	if got := len(router.Traces().Snapshot(16)); got != 2 || router.received.Load() != 1 {
+		t.Fatalf("a key after the stop was recorded: %d traces, %d received", got, router.received.Load())
+	}
+	if err := router.RouteVirtualKeyPress(context.Background(), 1, key); err != nil || len(output.writes) != 1 {
+		t.Fatalf("next key: error = %v, writes = %v", err, output.writes)
 	}
 }
 

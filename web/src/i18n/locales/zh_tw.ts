@@ -295,6 +295,7 @@ const zh_tw = {
     },
     keyboard: {
       errors: {
+        stopTyping: '無法停止輸入。請確認 KVM 連線正常後再試。',
         paste: '無法將文字傳送至遠端裝置。請確認 KVM 連線正常後再試。'
       },
       title: '鍵盤',
@@ -302,6 +303,8 @@ const zh_tw = {
       tips: '僅支援標準鍵盤字母和符號',
       placeholder: '請輸入內容',
       submit: '送出',
+      stopTyping: '停止輸入',
+      typingStopped: '已停止輸入。部分文字可能已經輸入。',
       virtual: '虛擬鍵盤',
       swapCommandCtrl: '交換 Cmd 和 Ctrl',
       shortcut: {

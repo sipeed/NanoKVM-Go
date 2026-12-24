@@ -17,8 +17,14 @@ export type HidApiResponse<T> = {
 };
 
 // paste
-export function paste(content: string) {
-  return http.post('/api/hid/paste', { content });
+export function paste(content: string, id?: string) {
+  return http.post('/api/hid/paste', { content, id });
+}
+
+// stop the paste with this id, or without an id all text that is being pasted or typed by an agent
+export function stopTyping(id?: string) {
+  // It answers at once. Give up early, so the user can try again.
+  return http.post('/api/hid/typing/stop', undefined, { params: { id }, timeout: 5000 });
 }
 
 // reset hid

@@ -1,6 +1,7 @@
 package inputrouter
 
 import (
+	"context"
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
@@ -40,6 +41,7 @@ func (router *Router) routeLegacySession(
 	eventEpoch uint64,
 ) error {
 	return router.routeAdaptedSession(
+		context.Background(),
 		session,
 		source,
 		kind,
@@ -55,6 +57,7 @@ func (router *Router) routeLegacySession(
 }
 
 func (router *Router) routeAdaptedSession(
+	ctx context.Context,
 	session SessionID,
 	source Source,
 	kind Kind,
@@ -95,7 +98,7 @@ func (router *Router) routeAdaptedSession(
 	}
 
 	router.traces.Publish(record)
-	return router.routeSessionAtEpoch(session, frame, eventEpoch)
+	return router.routeSessionAtEpoch(ctx, session, frame, eventEpoch)
 }
 
 func adaptLegacyKeyboard(report []byte, sequence, capturedAtMS uint32) ([]byte, Kind, error) {

@@ -9,6 +9,7 @@ import { MenuItem } from '@/components/menu-item.tsx';
 import { LeaderKey } from './leader-key.tsx';
 import { Paste } from './paste.tsx';
 import { Shortcuts } from './shortcuts';
+import { StopTyping } from './stop-typing.tsx';
 import { SwapCommandCtrl } from './swap-command-ctrl.tsx';
 import { VirtualKeyboard } from './virtual-keyboard.tsx';
 
@@ -20,6 +21,7 @@ export const Keyboard = () => {
     <div className="flex flex-col space-y-1">
       <Paste />
       <VirtualKeyboard />
+      <StopTyping />
       <SwapCommandCtrl />
       <Shortcuts />
 

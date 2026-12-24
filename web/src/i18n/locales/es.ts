@@ -321,6 +321,8 @@ const es = {
     },
     keyboard: {
       errors: {
+        stopTyping:
+          'No se pudo detener la escritura. Revise la conexión KVM y vuelva a intentarlo.',
         paste:
           'No se pudo enviar el texto al dispositivo remoto. Revise la conexión KVM y vuelva a intentarlo.'
       },
@@ -329,6 +331,8 @@ const es = {
       tips: 'Solo están soportadas las letras y símbolos estándar del teclado',
       placeholder: 'Por favor, introduce el texto',
       submit: 'Enviar',
+      stopTyping: 'Detener escritura',
+      typingStopped: 'Escritura detenida. Es posible que parte del texto ya se haya escrito.',
       virtual: 'Teclado virtual',
       swapCommandCtrl: 'Intercambiar Cmd y Ctrl',
       shortcut: {

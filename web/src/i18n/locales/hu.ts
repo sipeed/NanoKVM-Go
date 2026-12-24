@@ -321,6 +321,8 @@ const hu = {
     },
     keyboard: {
       errors: {
+        stopTyping:
+          'Nem sikerült leállítani a gépelést. Ellenőrizze a KVM-kapcsolatot, majd próbálja újra.',
         paste:
           'Nem sikerült elküldeni a szöveget a távoli eszközre. Ellenőrizze a KVM-kapcsolatot, majd próbálja újra.'
       },
@@ -329,6 +331,8 @@ const hu = {
       tips: 'Csak a szabványos billentyűzet betűi és szimbólumai támogatottak',
       placeholder: 'Írja be',
       submit: 'Elküldés',
+      stopTyping: 'Gépelés leállítása',
+      typingStopped: 'A gépelés leállt. A szöveg egy része már be lehet írva.',
       virtual: 'Billentyűzet',
       swapCommandCtrl: 'Cmd és Ctrl felcserélése',
       shortcut: {

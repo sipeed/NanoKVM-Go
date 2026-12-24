@@ -12,7 +12,7 @@ type Service struct {
 	pointerModeSwitch  *pointerModeTransaction
 	pointerModeAPIMu   sync.Mutex
 	pasteSleep         func(time.Duration)
-	pasteMutex         sync.Mutex
+	pasteMutex         TypingLock
 }
 
 func NewService() *Service {

@@ -319,6 +319,7 @@ const da = {
     },
     keyboard: {
       errors: {
+        stopTyping: 'Indtastningen kunne ikke stoppes. Kontrollér KVM-forbindelsen, og prøv igen.',
         paste:
           'Kunne ikke sende teksten til fjernenheden. Kontrollér KVM-forbindelsen, og prøv igen.'
       },
@@ -327,6 +328,8 @@ const da = {
       tips: 'Kun standard bogstaver og symboler er understøttet',
       placeholder: 'Indtast tekst',
       submit: 'Send',
+      stopTyping: 'Stop indtastning',
+      typingStopped: 'Indtastningen er stoppet. En del af teksten kan allerede være skrevet.',
       virtual: 'Tastatur',
       swapCommandCtrl: 'Byt Cmd og Ctrl',
       shortcut: {

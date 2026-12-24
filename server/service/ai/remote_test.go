@@ -2,6 +2,7 @@ package ai
 
 import (
 	"bytes"
+	"context"
 	"testing"
 
 	"NanoKVM-Server/service/hid"
@@ -15,6 +16,10 @@ type remoteRouteOutput struct {
 func (output *remoteRouteOutput) WriteKeyboardReport(report []byte) error {
 	output.writes = append(output.writes, bytes.Clone(report))
 	return nil
+}
+
+func (output *remoteRouteOutput) PressKey(_ context.Context, report []byte) error {
+	return output.WriteKeyboardReport(report)
 }
 
 func (output *remoteRouteOutput) WriteRelativeMouseReport(report []byte) error {

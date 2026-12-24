@@ -319,6 +319,7 @@ const nb = {
     },
     keyboard: {
       errors: {
+        stopTyping: 'Kunne ikke stoppe skrivingen. Kontroller KVM-tilkoblingen og prøv igjen.',
         paste:
           'Kunne ikke sende teksten til den eksterne enheten. Kontroller KVM-tilkoblingen og prøv igjen.'
       },
@@ -327,6 +328,8 @@ const nb = {
       tips: 'Kun vanlige tegn på tastatur er støttet',
       placeholder: 'Vennligst angi teksten du vil lime inn',
       submit: 'Lim inn',
+      stopTyping: 'Stopp skriving',
+      typingStopped: 'Skrivingen er stoppet. Deler av teksten kan allerede være skrevet.',
       virtual: 'Åpne tastatur',
       swapCommandCtrl: 'Bytt Cmd og Ctrl',
       shortcut: {

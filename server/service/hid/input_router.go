@@ -1,6 +1,7 @@
 package hid
 
 import (
+	"context"
 	"errors"
 	"sync"
 )
@@ -16,6 +17,7 @@ const (
 
 type InputRouterSink interface {
 	RouteVirtualKeyboardSession(session uint64, report []byte) error
+	RouteVirtualKeyPress(ctx context.Context, session uint64, report []byte) error
 	RouteVirtualPointerSession(session uint64, report []byte) error
 	RouteVirtualTouchSession(session uint64, report []byte) error
 	ReleaseInputSession(session uint64, reason string) error
@@ -48,6 +50,19 @@ func (h *Hid) RouteKeyboardInput(session uint64, report []byte) error {
 		return sink.RouteVirtualKeyboardSession(session, report)
 	}
 	return h.WriteKeyboardReport(report)
+}
+
+// RouteKeyPress does not send the report if ctx has ended when its turn comes.
+func (h *Hid) RouteKeyPress(ctx context.Context, session uint64, report []byte) error {
+	if sink := inputRouterSink(); sink != nil {
+		return sink.RouteVirtualKeyPress(ctx, session, report)
+	}
+	h.kbMutex.Lock()
+	defer h.kbMutex.Unlock()
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+	return h.writeKeyboardReportNoLock(report)
 }
 
 func (h *Hid) RoutePointerInput(session uint64, report []byte) error {
@@ -101,6 +116,10 @@ func (h *Hid) EndInputRoutingQuiesce(epoch uint64, reason string) error {
 
 func RouteKeyboardInput(session uint64, report []byte) error {
 	return GetHid().RouteKeyboardInput(session, report)
+}
+
+func RouteKeyPress(ctx context.Context, session uint64, report []byte) error {
+	return GetHid().RouteKeyPress(ctx, session, report)
 }
 
 func RoutePointerInput(session uint64, report []byte) error {

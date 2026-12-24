@@ -13,8 +13,9 @@ func hidRouter(r *gin.Engine) {
 	inputRouterService := inputrouter.NewService()
 	api := r.Group("/api").Use(middleware.CheckToken())
 
-	api.POST("/hid/reset", service.Reset) // reset hid
-	api.POST("/hid/paste", service.Paste) // paste
+	api.POST("/hid/reset", service.Reset)            // reset hid
+	api.POST("/hid/paste", service.Paste)            // paste
+	api.POST("/hid/typing/stop", service.StopTyping) // stop pasted and agent text
 
 	api.GET("/hid/shortcuts", service.GetShortcuts)     // get shortcuts
 	api.POST("/hid/shortcut", service.AddShortcut)      // add shortcut

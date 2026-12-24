@@ -2,6 +2,8 @@ package router
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -26,5 +28,24 @@ func TestHidRouterRegistersPointerModeEndpoints(t *testing.T) {
 		if !found[method] {
 			t.Fatalf("authenticated HID router did not register pointer-mode %s route", method)
 		}
+	}
+}
+
+func TestStopTypingNeedsLogin(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	// Read the handlers of the route without running them: the login check would
+	// load the configuration of this machine.
+	var handlers string
+	router.Use(func(c *gin.Context) {
+		handlers = strings.Join(c.HandlerNames(), " ")
+		c.Abort()
+	})
+	hidRouter(router)
+
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/hid/typing/stop", nil))
+	login, stop := strings.Index(handlers, "CheckToken"), strings.Index(handlers, "(*Service).StopTyping")
+	if login < 0 || stop < login {
+		t.Fatalf("handlers = %q, want the login check before StopTyping", handlers)
 	}
 }

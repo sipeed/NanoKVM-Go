@@ -319,6 +319,7 @@ const id = {
     },
     keyboard: {
       errors: {
+        stopTyping: 'Tidak dapat menghentikan pengetikan. Periksa koneksi KVM, lalu coba lagi.',
         paste:
           'Tidak dapat mengirim teks ke perangkat jarak jauh. Periksa koneksi KVM, lalu coba lagi.'
       },
@@ -327,6 +328,8 @@ const id = {
       tips: 'Hanya huruf dan simbol keyboard standar yang didukung',
       placeholder: 'Silahkan isi',
       submit: 'Kirimkan',
+      stopTyping: 'Hentikan pengetikan',
+      typingStopped: 'Pengetikan dihentikan. Sebagian teks mungkin sudah diketik.',
       virtual: 'Papan ketik',
       swapCommandCtrl: 'Tukar Cmd dan Ctrl',
       shortcut: {

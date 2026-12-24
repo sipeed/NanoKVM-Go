@@ -165,7 +165,7 @@ func registerControlTool[In, Out any](names map[string]struct{}, server *mcp.Ser
 }
 
 func typeTextHandler(remote *Remote, limiter *toolRateLimiter) mcp.ToolHandlerFor[TypeTextParams, TypeTextResult] {
-	return func(_ context.Context, _ *mcp.CallToolRequest, input TypeTextParams) (*mcp.CallToolResult, TypeTextResult, error) {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, input TypeTextParams) (*mcp.CallToolResult, TypeTextResult, error) {
 		if err := checkRate(limiter, "type_text"); err != nil {
 			return nil, TypeTextResult{}, err
 		}
@@ -175,7 +175,7 @@ func typeTextHandler(remote *Remote, limiter *toolRateLimiter) mcp.ToolHandlerFo
 			return nil, TypeTextResult{}, fmt.Errorf("text exceeds maximum length of %d runes", maxTypeTextRunes)
 		}
 
-		skipped, err := remote.TypeText(input.Text, time.Duration(clampDelayMS(input.DelayMS, defaultTypeDelayMS))*time.Millisecond)
+		skipped, err := remote.TypeText(ctx, input.Text, time.Duration(clampDelayMS(input.DelayMS, defaultTypeDelayMS))*time.Millisecond)
 		if err != nil {
 			return nil, TypeTextResult{}, err
 		}

@@ -1,6 +1,8 @@
 package hid
 
 import (
+	"context"
+	"errors"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -12,6 +14,8 @@ import (
 const (
 	pasteKeyDownHold      = 10 * time.Millisecond
 	pastePostReleaseDelay = 25 * time.Millisecond
+
+	pasteStoppedCode = -4
 )
 
 type Char struct {
@@ -21,6 +25,7 @@ type Char struct {
 
 type PasteReq struct {
 	Content string `form:"content" validate:"required"`
+	Id      string `form:"id"` // optional, see StopTyping
 }
 
 func (s *Service) Paste(c *gin.Context) {
@@ -41,7 +46,19 @@ func (s *Service) Paste(c *gin.Context) {
 		return
 	}
 
-	s.pasteMutex.Lock()
+	if req.Id != "" && !validTypingID(req.Id) {
+		rsp.ErrRsp(c, -1, "invalid arguments")
+		return
+	}
+
+	// The paste does not follow the request: a lost connection must not cut it short.
+	ctx, done := TypingContext(context.Background(), req.Id)
+	defer done()
+
+	if !s.pasteMutex.LockContext(ctx) {
+		rsp.ErrRsp(c, pasteStoppedCode, "paste stopped")
+		return
+	}
 	defer s.pasteMutex.Unlock()
 	routerInstalled := InputRouterSinkInstalled()
 	if routerInstalled {
@@ -62,26 +79,36 @@ func (s *Service) Paste(c *gin.Context) {
 		}
 
 		keyDown := []byte{byte(key.Modifiers), 0x00, byte(key.Code), 0x00, 0x00, 0x00, 0x00, 0x00}
-		if routerInstalled {
-			if err := s.hid.RouteKeyboardInput(InternalInputSessionPaste, keyDown); err != nil {
-				rsp.ErrRsp(c, -3, "paste failed")
-				return
+		// Check for a stop only when it is this key's turn, and never between down and up.
+		err := OneKeyPress(ctx, func() (err error) {
+			if routerInstalled {
+				if err = s.hid.RouteKeyPress(ctx, InternalInputSessionPaste, keyDown); err != nil {
+					return err
+				}
+				pasteSleep(pasteKeyDownHold)
+				err = s.hid.RouteKeyboardInput(InternalInputSessionPaste, keyUp)
+				pasteSleep(pastePostReleaseDelay)
+				return err
 			}
-			pasteSleep(pasteKeyDownHold)
-			if err := s.hid.RouteKeyboardInput(InternalInputSessionPaste, keyUp); err != nil {
-				rsp.ErrRsp(c, -3, "paste failed")
-				return
-			}
-			pasteSleep(pastePostReleaseDelay)
-			continue
-		}
-
-		s.hid.withKeyboardLock(func() {
-			_ = s.hid.writeHid0NoLock(keyDown)
-			pasteSleep(pasteKeyDownHold)
-			_ = s.hid.writeHid0NoLock(keyUp)
-			pasteSleep(pastePostReleaseDelay)
+			s.hid.withKeyboardLock(func() {
+				if err = context.Cause(ctx); err != nil {
+					return
+				}
+				_ = s.hid.writeHid0NoLock(keyDown)
+				pasteSleep(pasteKeyDownHold)
+				_ = s.hid.writeHid0NoLock(keyUp)
+				pasteSleep(pastePostReleaseDelay)
+			})
+			return err
 		})
+		if errors.Is(err, ErrTypingStopped) {
+			rsp.ErrRsp(c, pasteStoppedCode, "paste stopped")
+			return
+		}
+		if err != nil {
+			rsp.ErrRsp(c, -3, "paste failed")
+			return
+		}
 	}
 
 	rsp.OkRsp(c)

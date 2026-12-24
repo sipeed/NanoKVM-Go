@@ -1,6 +1,7 @@
 package inputrouter
 
 import (
+	"context"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
@@ -152,6 +153,14 @@ func (router *Router) Route(data []byte) error {
 }
 
 func (router *Router) RouteVirtualKeyboardSession(session uint64, report []byte) error {
+	return router.RouteVirtualKeyPress(context.Background(), session, report)
+}
+
+// RouteVirtualKeyPress does not send the report if ctx has ended when its turn comes.
+func (router *Router) RouteVirtualKeyPress(ctx context.Context, session uint64, report []byte) error {
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
 	eventEpoch := router.routingEpoch.Load()
 	sequence := router.internalSequence.Add(1)
 	capturedAtMS := uint32(router.now().UnixMilli())
@@ -160,6 +169,7 @@ func (router *Router) RouteVirtualKeyboardSession(session uint64, report []byte)
 		frame[1] = byte(SourceVirtualKeyboard)
 	}
 	return router.routeAdaptedSession(
+		ctx,
 		SessionID(session),
 		SourceVirtualKeyboard,
 		kind,
@@ -183,6 +193,7 @@ func (router *Router) RouteVirtualPointerSession(session uint64, report []byte) 
 		frame[1] = byte(SourceVirtualPointer)
 	}
 	return router.routeAdaptedSession(
+		context.Background(),
 		SessionID(session),
 		SourceVirtualPointer,
 		kind,
@@ -206,6 +217,7 @@ func (router *Router) RouteVirtualTouchSession(session uint64, report []byte) er
 		frame[1] = byte(SourceVirtualTouch)
 	}
 	return router.routeAdaptedSession(
+		context.Background(),
 		SessionID(session),
 		SourceVirtualTouch,
 		kind,
@@ -231,10 +243,10 @@ func (router *Router) ResetInputSessions(reason string) error {
 }
 
 func (router *Router) RouteSession(session SessionID, data []byte) error {
-	return router.routeSessionAtEpoch(session, data, router.routingEpoch.Load())
+	return router.routeSessionAtEpoch(context.Background(), session, data, router.routingEpoch.Load())
 }
 
-func (router *Router) routeSessionAtEpoch(session SessionID, data []byte, eventEpoch uint64) error {
+func (router *Router) routeSessionAtEpoch(ctx context.Context, session SessionID, data []byte, eventEpoch uint64) error {
 	routerStarted := time.Now()
 	router.received.Add(1)
 	now := router.now().UnixMilli()
@@ -261,6 +273,13 @@ func (router *Router) routeSessionAtEpoch(session SessionID, data []byte, eventE
 	}
 	router.dispatch.Lock()
 	defer router.dispatch.Unlock()
+	if ctx.Err() != nil {
+		record.Stage = "canceled"
+		record.Error = context.Cause(ctx).Error()
+		record.RouterDurationUS = time.Since(routerStarted).Microseconds()
+		router.traces.Publish(record)
+		return context.Cause(ctx)
+	}
 	if event.Kind == KindPointerRelease {
 		if gateErr, stage, meaning := inputEpochGate(eventEpoch, router.routingEpoch.Load()); gateErr != nil {
 			err = gateErr

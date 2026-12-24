@@ -1,8 +1,8 @@
 package ai
 
 import (
+	"context"
 	"fmt"
-	"sync"
 	"time"
 
 	"NanoKVM-Server/service/hid"
@@ -10,13 +10,14 @@ import (
 
 type HIDWriter interface {
 	WriteKeyboardReport([]byte) error
+	PressKey(context.Context, []byte) error // sends nothing if the context has ended
 	WriteRelativeMouseReport([]byte) error
 	WriteAbsoluteMouseReport([]byte) error
 }
 
 type Remote struct {
 	hid     HIDWriter
-	hidMu   sync.Mutex
+	hidMu   hid.TypingLock
 	release func()
 }
 
@@ -41,6 +42,10 @@ func (writer *routedHIDWriter) WriteKeyboardReport(report []byte) error {
 	return hid.RouteKeyboardInput(writer.session, report)
 }
 
+func (writer *routedHIDWriter) PressKey(ctx context.Context, report []byte) error {
+	return hid.RouteKeyPress(ctx, writer.session, report)
+}
+
 func (writer *routedHIDWriter) WriteRelativeMouseReport(report []byte) error {
 	return hid.RoutePointerInput(writer.session, report)
 }
@@ -55,21 +60,42 @@ func (r *Remote) releaseInput() {
 	}
 }
 
-func (r *Remote) TypeText(text string, delay time.Duration) ([]rune, error) {
+func (r *Remote) TypeText(ctx context.Context, text string, delay time.Duration) ([]rune, error) {
 	reports, skipped := buildTypeReports(text)
-	r.hidMu.Lock()
+	ctx, done := hid.TypingContext(ctx, "")
+	defer done()
+	if !r.hidMu.LockContext(ctx) {
+		return skipped, context.Cause(ctx)
+	}
 	defer r.hidMu.Unlock()
 	defer r.releaseInput()
 
-	for _, report := range reports {
-		if err := r.hid.WriteKeyboardReport(report); err != nil {
+	// Reports come in pairs: key down, key up. Stop only between pairs, so that no
+	// key stays down.
+	for i := 0; i < len(reports); i += 2 {
+		err := hid.OneKeyPress(ctx, func() error {
+			if err := r.hid.PressKey(ctx, reports[i]); err != nil {
+				return err
+			}
+			waitForDelay(ctx, delay)
+			return r.hid.WriteKeyboardReport(reports[i+1])
+		})
+		if err != nil {
 			return skipped, err
 		}
-		if delay > 0 {
-			time.Sleep(delay)
-		}
+		waitForDelay(ctx, delay)
 	}
 	return skipped, nil
+}
+
+func waitForDelay(ctx context.Context, delay time.Duration) {
+	if delay <= 0 {
+		return
+	}
+	select {
+	case <-ctx.Done():
+	case <-time.After(delay):
+	}
 }
 
 func (r *Remote) PressKeys(keys []string, hold time.Duration) error {
@@ -81,13 +107,15 @@ func (r *Remote) PressKeys(keys []string, hold time.Duration) error {
 	defer r.hidMu.Unlock()
 	defer r.releaseInput()
 
-	if err := r.hid.WriteKeyboardReport(report); err != nil {
-		return err
-	}
-	if hold > 0 {
-		time.Sleep(hold)
-	}
-	return r.hid.WriteKeyboardReport(keyUpReport)
+	return hid.OneKeyPress(context.Background(), func() error {
+		if err := r.hid.WriteKeyboardReport(report); err != nil {
+			return err
+		}
+		if hold > 0 {
+			time.Sleep(hold)
+		}
+		return r.hid.WriteKeyboardReport(keyUpReport)
+	})
 }
 
 func (r *Remote) MoveAbsolute(x float64, y float64) error {

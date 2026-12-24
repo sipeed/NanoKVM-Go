@@ -323,6 +323,8 @@ const de = {
     },
     keyboard: {
       errors: {
+        stopTyping:
+          'Die Eingabe konnte nicht gestoppt werden. Prüfen Sie die KVM-Verbindung und versuchen Sie es erneut.',
         paste:
           'Text konnte nicht an das Remote-Gerät gesendet werden. Prüfen Sie die KVM-Verbindung und versuchen Sie es erneut.'
       },
@@ -331,6 +333,9 @@ const de = {
       tips: 'Nur Standard-Tastaturbuchstaben und Symbole werden unterstützt',
       placeholder: 'Bitte eingeben',
       submit: 'Senden',
+      stopTyping: 'Eingabe stoppen',
+      typingStopped:
+        'Eingabe gestoppt. Ein Teil des Textes wurde möglicherweise bereits eingegeben.',
       virtual: 'Tastatur',
       swapCommandCtrl: 'Cmd und Strg vertauschen',
       shortcut: {
