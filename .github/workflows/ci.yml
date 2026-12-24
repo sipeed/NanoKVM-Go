@@ -80,6 +80,7 @@ jobs:
           test "$shell_syntax_result" -eq 0
       - run: bash ci/scripts/tests/run_with_retry_test.sh
       - run: bash debhelper/packages/kvmcomm/tests/wifi_band_policy_test.sh
+      - run: bash debhelper/packages/nanokvm-go/tests/tailscale_apt_source_test.sh
       - name: Package version
         id: version
         run: |

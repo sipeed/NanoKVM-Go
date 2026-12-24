@@ -170,12 +170,12 @@ func (s *Service) Install(c *gin.Context) {
 	}
 	defer release()
 
-	if !isInstalled() {
-		if err := install(); err != nil {
-			log.Errorf("tailscale install failed: %s", err)
-			rsp.ErrRsp(c, -1, "install failed")
-			return
-		}
+	if isInstalled() {
+		_ = updateAptSource("add") // in case the first attempt could not add it
+	} else if err := install(); err != nil {
+		log.Errorf("tailscale install failed: %s", err)
+		rsp.ErrRsp(c, -1, "install failed")
+		return
 	}
 
 	rsp.OkRsp(c)

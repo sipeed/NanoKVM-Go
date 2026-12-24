@@ -1,10 +1,12 @@
 package tailscale
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -17,7 +19,7 @@ import (
 
 const (
 	OriginalURL      = "https://pkgs.tailscale.com/stable/"
-	TailscaleVersion = "1.102.2"
+	TailscaleVersion = "1.106.6"
 
 	installStagingRoot = "/root"
 
@@ -33,6 +35,9 @@ type installStaging struct {
 	dir     string
 	archive string
 }
+
+// aptSourceScript adds or removes the apt source that "tailscale update" needs.
+var aptSourceScript = "/usr/share/nanokvm-go/tailscale-apt-source.sh"
 
 func newInstallStaging(parentDir, packageName string) (*installStaging, error) {
 	if packageName == "" || packageName == "." || filepath.Base(packageName) != packageName {
@@ -206,6 +211,8 @@ func install() error {
 		return err
 	}
 
+	defer func() { _ = updateAptSource("add") }()
+
 	// service config
 	if err := os.Chmod(payload.service, payload.serviceMode|0111); err != nil {
 		log.Printf("add service permission failed: %s", err)
@@ -252,7 +259,14 @@ FLAGS=""
 	return nil
 }
 
-func uninstall() error {
+func uninstall() (err error) {
+	// After the program is gone, or a NanoKVM update that runs now could add it back.
+	defer func() {
+		if !isInstalled() {
+			err = errors.Join(err, updateAptSource("remove"))
+		}
+	}()
+
 	if !isInstalled() {
 		// The daemon preferences live under /var/lib/tailscale and are retained.
 		// Without a working daemon we cannot prove routing is disabled, so keep the
@@ -289,6 +303,16 @@ func uninstall() error {
 
 	log.Debugf("uninstall tailscale successfully")
 	return nil
+}
+
+// updateAptSource also logs its error, because an install ignores it: Tailscale
+// itself works without the source.
+func updateAptSource(action string) error {
+	output, err := exec.Command("timeout", "-k", "5", "20", "sh", aptSourceScript, action).CombinedOutput()
+	if err != nil {
+		log.Warnf("failed to %s the tailscale apt source: %s: %s", action, err, strings.TrimSpace(string(output)))
+	}
+	return err
 }
 
 func download(target string) error {

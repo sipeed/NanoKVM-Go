@@ -35,6 +35,11 @@ create_021_migration_marker() {
 }
 
 create_021_migration_marker "$@" || true
+# A problem with the Tailscale source must not fail or block the update.
+if [ "$1" = "configure" ]; then
+	timeout -k 5 20 sh "${DPKG_ROOT:-}/usr/share/nanokvm-go/tailscale-apt-source.sh" add ||
+		echo "nanokvm-go: tailscale source not added" >&2
+fi
 
 #DEBHELPER#
 
