@@ -6,9 +6,12 @@ import (
 	"errors"
 	"net"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"NanoKVM-Server/service/hid"
 )
 
 const DebugSocketPath = "/run/nanokvm-input-debug.sock"
@@ -101,7 +104,21 @@ func NewDefaultManagedTraceHub(capacity int) *TraceHub {
 	return NewTraceHub(capacity)
 }
 
+const pasteSession = SessionID(hid.InternalInputSessionPaste)
+
+// redactKeys hides which keys a record carries, because pasted text may be a
+// password. The masks keep their length so the debug dashboard still counts them.
+func (record *TraceRecord) redactKeys() {
+	record.Capture = strings.Repeat("*", len(record.Capture))
+	record.Report = strings.Repeat("*", len(record.Report))
+	record.Semantic = nil
+	record.Meaning = "paste content redacted"
+}
+
 func (hub *TraceHub) Publish(record TraceRecord) {
+	if record.SessionID == uint64(pasteSession) {
+		record.redactKeys()
+	}
 	hub.mutex.Lock()
 	hub.sequence++
 	record.Sequence = hub.sequence

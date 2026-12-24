@@ -956,6 +956,7 @@
   }
 
   function semanticSummary(output) {
+    if (output.report?.startsWith('*')) return output.meaning;
     const semantic = output.semantic || {};
     if (output.points?.length) {
       return output.points.map((point) => `#${point.id || 'P'} (${number(point.x, 4)},${number(point.y, 4)}) ${point.touching ? 'DOWN' : point.in_range ? 'HOVER' : 'UP'}`).join(' · ');

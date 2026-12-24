@@ -245,6 +245,7 @@ func (router *Router) routeSessionAtEpoch(session SessionID, data []byte, eventE
 		router.decodeRejected.Add(1)
 		router.reject(err)
 		router.traces.Publish(TraceRecord{
+			SessionID: uint64(session),
 			Timestamp: now,
 			Stage:     "decode",
 			Capture:   hex.EncodeToString(data),
@@ -448,6 +449,10 @@ func (router *Router) releaseRouteLocked(kind Kind, session SessionID, stage str
 		Route:     route.Name,
 		Report:    hex.EncodeToString(report),
 		Meaning:   reason,
+	}
+	if nextSession == pasteSession {
+		// The restored report is the key that paste is holding.
+		record.redactKeys()
 	}
 	if err != nil {
 		router.dispatchFailed.Add(1)
