@@ -2,6 +2,7 @@ package ai
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 
 	"NanoKVM-Server/service/hid"
@@ -53,5 +54,27 @@ func TestNewRemoteUsesInputRouterForRelativePointer(t *testing.T) {
 	records := router.Traces().Snapshot(2)
 	if len(records) != 2 || records[0].Source != "virtual-pointer" || records[1].Stage != "release" {
 		t.Fatalf("remote route traces = %+v", records)
+	}
+}
+
+func TestTouchAbsoluteButtonPressesOnlyTheRequestedButton(t *testing.T) {
+	release := []byte{1, 0, 0, 0x20, 0, 0x40, 0}
+	tests := []struct {
+		button string
+		want   [][]byte
+	}{
+		{button: "left", want: [][]byte{{1, 1, 0, 0x20, 0, 0x40, 0}, release}},
+		{button: "right", want: [][]byte{{1, 2, 0, 0x20, 0, 0x40, 0}, release}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.button, func(t *testing.T) {
+			output := &remoteRouteOutput{}
+			if err := newRemoteWithHID(output).TouchAbsoluteButton(0.25, 0.5, tt.button, 0); err != nil {
+				t.Fatalf("TouchAbsoluteButton: %v", err)
+			}
+			if !slices.EqualFunc(output.writes, tt.want, bytes.Equal) {
+				t.Fatalf("reports = %v, want %v", output.writes, tt.want)
+			}
+		})
 	}
 }

@@ -111,7 +111,7 @@ func (r *Remote) TouchAbsoluteButton(x float64, y float64, button string, hold t
 	defer r.hidMu.Unlock()
 	defer r.releaseInput()
 
-	if err := r.hid.WriteAbsoluteMouseReport(buildAbsolutePointerReport(hidX, hidY, true, secondary)); err != nil {
+	if err := r.hid.WriteAbsoluteMouseReport(buildAbsolutePointerReport(hidX, hidY, !secondary, secondary)); err != nil {
 		return err
 	}
 	if hold > 0 {

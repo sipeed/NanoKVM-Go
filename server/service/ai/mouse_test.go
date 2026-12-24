@@ -43,8 +43,8 @@ func TestBuildAbsolutePointerReleaseReport(t *testing.T) {
 }
 
 func TestBuildAbsolutePointerSecondaryButtonReport(t *testing.T) {
-	report := buildAbsolutePointerReport(0x1234, 0x5678, true, true)
-	want := []byte{0x01, 0x03, 0x34, 0x12, 0x78, 0x56, 0}
+	report := buildAbsolutePointerReport(0x1234, 0x5678, false, true)
+	want := []byte{0x01, 0x02, 0x34, 0x12, 0x78, 0x56, 0}
 
 	if string(report) != string(want) {
 		t.Fatalf("absolute pointer secondary report = %v, want %v", report, want)
