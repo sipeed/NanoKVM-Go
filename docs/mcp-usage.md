@@ -242,7 +242,6 @@ Arguments:
 {
   "button": "left",
   "clicks": 1,
-  "mode": "absolute",
   "x": 0.5,
   "y": 0.5
 }
@@ -252,9 +251,9 @@ Fields:
 
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `button` | string | yes | `left`, `right`, `middle`, `back`, or `forward`. |
+| `button` | string | yes | `left`, `right`, `middle`, `back`, or `forward`. `absolute` supports only `left` and `right`. |
 | `clicks` | integer | no | Number of clicks. Defaults to `1`. Clamped to `1..5`. |
-| `mode` | string | no | `absolute` or `relative`. Defaults to `relative`. |
+| `mode` | string | no | `absolute` clicks at `x`/`y`; `relative` clicks at the current pointer position. Defaults to `absolute` when `x` or `y` is given (both are then required), otherwise `relative`. |
 | `x` | number | for absolute | Normalized horizontal position, `0.0..1.0`. |
 | `y` | number | for absolute | Normalized vertical position, `0.0..1.0`. |
 

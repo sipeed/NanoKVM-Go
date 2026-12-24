@@ -45,12 +45,12 @@ type MoveMouseParams struct {
 }
 
 type ClickMouseParams struct {
-	Button          string  `json:"button" jsonschema:"left, right, middle, back, or forward"`
-	Clicks          int     `json:"clicks,omitempty" jsonschema:"number of clicks"`
-	Mode            string  `json:"mode,omitempty" jsonschema:"absolute or relative"`
-	X               float64 `json:"x,omitempty" jsonschema:"absolute normalized x inside the screenshot content area, 0.0 to 1.0 of the image width (never pixels)"`
-	Y               float64 `json:"y,omitempty" jsonschema:"absolute normalized y inside the screenshot content area, 0.0 to 1.0 of the image height (never pixels)"`
-	CoordinateSpace string  `json:"coordinateSpace,omitempty" jsonschema:"content (default, relative to the screenshot content area) or source (whole captured frame)"`
+	Button          string   `json:"button" jsonschema:"left, right, middle, back, or forward; absolute mode supports only left and right"`
+	Clicks          int      `json:"clicks,omitempty" jsonschema:"number of clicks"`
+	Mode            string   `json:"mode,omitempty" jsonschema:"absolute (click at x/y) or relative (click at the current pointer position); defaults to absolute when x or y is given (both are then required), otherwise relative"`
+	X               *float64 `json:"x,omitempty" jsonschema:"absolute normalized x inside the screenshot content area, 0.0 to 1.0 of the image width (never pixels)"`
+	Y               *float64 `json:"y,omitempty" jsonschema:"absolute normalized y inside the screenshot content area, 0.0 to 1.0 of the image height (never pixels)"`
+	CoordinateSpace string   `json:"coordinateSpace,omitempty" jsonschema:"content (default, relative to the screenshot content area) or source (whole captured frame)"`
 }
 
 type ScrollMouseParams struct {
@@ -237,17 +237,25 @@ func clickMouseHandler(remote *Remote, limiter *toolRateLimiter) mcp.ToolHandler
 			return nil, ToolOKResult{}, err
 		}
 
-		switch normalizedMode(input.Mode, "relative") {
+		defaultMode := "relative"
+		if input.X != nil || input.Y != nil {
+			defaultMode = "absolute"
+		}
+		switch normalizedMode(input.Mode, defaultMode) {
 		case "absolute":
 			button := strings.ToLower(strings.TrimSpace(input.Button))
 			if button == "" {
 				button = "left"
 			}
 			if button != "left" && button != "right" {
-				return nil, ToolOKResult{}, fmt.Errorf("absolute mouse clicks only support left and right buttons")
+				return nil, ToolOKResult{}, fmt.Errorf("absolute mouse clicks only support left and right buttons; for other buttons use move_mouse, then click with mode relative")
 			}
 
-			x, y, err := resolveAbsolutePoint(ctx, input.X, input.Y, input.CoordinateSpace)
+			if input.X == nil || input.Y == nil {
+				return nil, ToolOKResult{}, fmt.Errorf("absolute mouse clicks need both x and y")
+			}
+
+			x, y, err := resolveAbsolutePoint(ctx, *input.X, *input.Y, input.CoordinateSpace)
 			if err != nil {
 				return nil, ToolOKResult{}, err
 			}
