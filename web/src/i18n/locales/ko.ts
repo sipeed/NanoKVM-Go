@@ -310,6 +310,7 @@ const ko = {
     },
     keyboard: {
       errors: {
+        stopTyping: '입력을 중지할 수 없습니다. KVM 연결을 확인한 후 다시 시도하세요.',
         paste: '원격 장치로 텍스트를 전송할 수 없습니다. KVM 연결을 확인한 후 다시 시도하세요.'
       },
       title: '키보드',
@@ -317,6 +318,8 @@ const ko = {
       tips: '표준 키보드 문자 및 기호만 지원됩니다',
       placeholder: '입력하세요',
       submit: '전송',
+      stopTyping: '입력 중지',
+      typingStopped: '입력을 중지했습니다. 텍스트 일부가 이미 입력되었을 수 있습니다.',
       virtual: '키보드',
       swapCommandCtrl: 'Cmd와 Ctrl 바꾸기',
       shortcut: {

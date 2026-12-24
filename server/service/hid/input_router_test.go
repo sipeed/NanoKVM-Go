@@ -2,6 +2,7 @@ package hid
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"testing"
 )
@@ -26,6 +27,10 @@ func (recorder *inputRouterSinkRecorder) RouteVirtualKeyboardSession(session uin
 	recorder.keyboardSession = session
 	recorder.keyboardReport = bytes.Clone(report)
 	return nil
+}
+
+func (recorder *inputRouterSinkRecorder) RouteVirtualKeyPress(_ context.Context, session uint64, report []byte) error {
+	return recorder.RouteVirtualKeyboardSession(session, report)
 }
 
 func (recorder *inputRouterSinkRecorder) RouteVirtualPointerSession(session uint64, report []byte) error {

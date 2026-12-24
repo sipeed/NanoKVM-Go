@@ -321,6 +321,7 @@ const fr = {
     },
     keyboard: {
       errors: {
+        stopTyping: 'Impossible d’arrêter la saisie. Vérifiez la connexion KVM, puis réessayez.',
         paste:
           'Impossible d’envoyer le texte à l’appareil distant. Vérifiez la connexion KVM, puis réessayez.'
       },
@@ -329,6 +330,8 @@ const fr = {
       tips: 'Seuls les caractères et symboles standard du clavier sont pris en charge',
       placeholder: 'Veuillez saisir',
       submit: 'Soumettre',
+      stopTyping: 'Arrêter la saisie',
+      typingStopped: 'Saisie arrêtée. Une partie du texte a peut-être déjà été saisie.',
       virtual: 'Clavier',
       swapCommandCtrl: 'Intervertir Cmd et Ctrl',
       shortcut: {

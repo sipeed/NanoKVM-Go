@@ -67,7 +67,8 @@ export const Keyboard = () => {
       event.stopPropagation();
 
       const code = normalizeKeyCode(os, event);
-      if (!code || pressedKeys.current.has(code)) return;
+      // The host repeats held keys itself. A repeat of a key that was not sent stays here.
+      if (!code || event.repeat || pressedKeys.current.has(code)) return;
 
       // Handle leader key
       const leaderHandled = leaderKeyRef.current.handleKeyDown(code);
@@ -115,8 +116,9 @@ export const Keyboard = () => {
         releaseMetaCombinations();
       }
 
-      pressedKeys.current.delete(code);
-      sendKeyEvent('keyup', code);
+      // A release sends the whole keyboard state, which could cut off text that is
+      // being typed. Send it only for a key whose press was sent.
+      if (pressedKeys.current.delete(code)) sendKeyEvent('keyup', code);
     }
 
     function handleCompositionStart() {

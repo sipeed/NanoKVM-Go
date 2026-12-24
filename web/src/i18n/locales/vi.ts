@@ -312,6 +312,7 @@ const vi = {
     },
     keyboard: {
       errors: {
+        stopTyping: 'Không thể dừng nhập. Hãy kiểm tra kết nối KVM rồi thử lại.',
         paste: 'Không thể gửi văn bản đến thiết bị từ xa. Hãy kiểm tra kết nối KVM rồi thử lại.'
       },
       title: 'Bàn phím',
@@ -319,6 +320,8 @@ const vi = {
       tips: 'Chỉ hỗ trợ các chữ cái và ký hiệu bàn phím tiêu chuẩn',
       placeholder: 'Vui lòng nhập',
       submit: 'Gửi',
+      stopTyping: 'Dừng nhập',
+      typingStopped: 'Đã dừng nhập. Một phần văn bản có thể đã được nhập.',
       virtual: 'Bàn phím',
       swapCommandCtrl: 'Hoán đổi Cmd và Ctrl',
       shortcut: {

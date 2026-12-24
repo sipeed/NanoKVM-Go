@@ -21,6 +21,7 @@
     "test:keyboard-modifier-swap": "node --test scripts/keyboard-modifier-swap.test.mjs",
     "test:login-flow": "node --test scripts/login-flow.test.mjs",
     "test:wifi-url": "node --test scripts/wifi-url.test.mjs",
+    "test:stop-typing": "node --test scripts/stop-typing.test.mjs",
     "test:wifi-visual": "node --test scripts/wifi-visual.test.mjs",
     "test:picture-in-picture-crop": "node --experimental-strip-types --test scripts/picture-in-picture-crop.test.mjs",
     "test:mpegts-worker-regex": "node --test scripts/mpegts-worker-regex.test.mjs",

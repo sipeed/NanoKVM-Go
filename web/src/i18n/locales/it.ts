@@ -318,6 +318,8 @@ const it = {
     },
     keyboard: {
       errors: {
+        stopTyping:
+          'Impossibile interrompere la digitazione. Controlla la connessione KVM e riprova.',
         paste:
           'Impossibile inviare il testo al dispositivo remoto. Controlla la connessione KVM e riprova.'
       },
@@ -326,6 +328,8 @@ const it = {
       tips: 'Sono supportati solo lettere e simboli standard della tastiera',
       placeholder: 'Inserisci testo',
       submit: 'Invia',
+      stopTyping: 'Interrompi digitazione',
+      typingStopped: 'Digitazione interrotta. Parte del testo potrebbe essere già stata digitata.',
       virtual: 'Tastiera',
       swapCommandCtrl: 'Scambia Cmd e Ctrl',
       shortcut: {

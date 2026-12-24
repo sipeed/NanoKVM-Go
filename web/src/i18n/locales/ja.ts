@@ -319,6 +319,7 @@ const ja = {
     },
     keyboard: {
       errors: {
+        stopTyping: '入力を停止できません。KVM 接続を確認してから、もう一度お試しください。',
         paste:
           'テキストをリモートデバイスに送信できません。KVM 接続を確認してから、もう一度お試しください。'
       },
@@ -327,6 +328,8 @@ const ja = {
       tips: '標準的なキーボードの文字と記号のみがサポートされています',
       placeholder: '入力してください',
       submit: '送信',
+      stopTyping: '入力を停止',
+      typingStopped: '入力を停止しました。テキストの一部がすでに入力されている可能性があります。',
       virtual: 'キーボード',
       swapCommandCtrl: 'Cmd と Ctrl を入れ替える',
       shortcut: {

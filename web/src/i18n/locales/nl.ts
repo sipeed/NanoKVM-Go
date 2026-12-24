@@ -321,6 +321,8 @@ const nl = {
     },
     keyboard: {
       errors: {
+        stopTyping:
+          'Kan het typen niet stoppen. Controleer de KVM-verbinding en probeer het opnieuw.',
         paste:
           'Kan de tekst niet naar het externe apparaat sturen. Controleer de KVM-verbinding en probeer het opnieuw.'
       },
@@ -329,6 +331,8 @@ const nl = {
       tips: 'Alleen standaard toetsenbordletters en symbolen worden ondersteund',
       placeholder: 'Voer tekst in',
       submit: 'Verzenden',
+      stopTyping: 'Typen stoppen',
+      typingStopped: 'Typen gestopt. Een deel van de tekst is mogelijk al getypt.',
       virtual: 'Toetsenbord',
       swapCommandCtrl: 'Cmd en Ctrl omwisselen',
       shortcut: {

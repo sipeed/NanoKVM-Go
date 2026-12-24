@@ -294,6 +294,7 @@ const zh = {
     },
     keyboard: {
       errors: {
+        stopTyping: '无法停止输入。请确认 KVM 连接正常后重试。',
         paste: '文本未能发送到远程设备。请确认 KVM 连接正常后重试。'
       },
       title: '键盘',
@@ -301,6 +302,8 @@ const zh = {
       tips: '仅支持标准字母和字符（ASCII)',
       placeholder: '请输入内容',
       submit: '确定',
+      stopTyping: '停止输入',
+      typingStopped: '已停止输入。部分文本可能已经输入。',
       virtual: '虚拟键盘',
       swapCommandCtrl: '交换 Cmd 和 Ctrl',
       shortcut: {

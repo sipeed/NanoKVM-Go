@@ -316,6 +316,7 @@ const pl = {
     },
     keyboard: {
       errors: {
+        stopTyping: 'Nie można zatrzymać pisania. Sprawdź połączenie KVM i spróbuj ponownie.',
         paste:
           'Nie można wysłać tekstu do urządzenia zdalnego. Sprawdź połączenie KVM i spróbuj ponownie.'
       },
@@ -324,6 +325,8 @@ const pl = {
       tips: 'Tylko standardowe klawiaturowe znaki i symbole są obsługiwane.',
       placeholder: 'Proszę wprowadzić coś',
       submit: 'Prześlij',
+      stopTyping: 'Zatrzymaj pisanie',
+      typingStopped: 'Pisanie zatrzymane. Część tekstu mogła już zostać wpisana.',
       virtual: 'Klawiatura',
       swapCommandCtrl: 'Zamień Cmd i Ctrl',
       shortcut: {

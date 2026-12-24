@@ -316,6 +316,7 @@ const cz = {
     },
     keyboard: {
       errors: {
+        stopTyping: 'Psaní se nepodařilo zastavit. Zkontrolujte připojení KVM a zkuste to znovu.',
         paste:
           'Text nelze odeslat do vzdáleného zařízení. Zkontrolujte připojení KVM a zkuste to znovu.'
       },
@@ -324,6 +325,8 @@ const cz = {
       tips: 'Podporovány jsou pouze standardní písmena a symboly klávesnice',
       placeholder: 'Zadejte text',
       submit: 'Odeslat',
+      stopTyping: 'Zastavit psaní',
+      typingStopped: 'Psaní bylo zastaveno. Část textu už mohla být napsána.',
       virtual: 'Klávesnice',
       swapCommandCtrl: 'Prohodit Cmd a Ctrl',
       shortcut: {

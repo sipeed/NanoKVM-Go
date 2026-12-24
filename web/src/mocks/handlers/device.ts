@@ -292,6 +292,7 @@ const fingerRobotDebugTestFields = new Set([
 ]);
 
 export function createDeviceHandlers(origin: string, state: MockState) {
+  const activePastes = new Map<() => void, string | null>();
   return [
     http.get(`${origin}/api/vm/info`, () =>
       ok({
@@ -779,7 +780,29 @@ export function createDeviceHandlers(origin: string, state: MockState) {
       };
       return ok(state.hid.pointerMode);
     }),
-    http.post(`${origin}/api/hid/paste`, () => ok({})),
+    http.post(`${origin}/api/hid/paste`, async ({ request }) => {
+      const body = await readJsonObject(request);
+      const content = readString(body, 'content') ?? '';
+      const stopped = await new Promise<boolean>((resolve) => {
+        const finish = (wasStopped: boolean) => {
+          clearTimeout(timer);
+          activePastes.delete(stop);
+          resolve(wasStopped);
+        };
+        const stop = () => finish(true);
+        const timer = setTimeout(() => finish(false), content.length * 35);
+        activePastes.set(stop, readString(body, 'id'));
+      });
+      return stopped ? fail(-4, 'paste stopped') : ok(null);
+    }),
+    http.post(`${origin}/api/hid/typing/stop`, ({ request }) => {
+      const id = new URL(request.url).searchParams.get('id');
+      if (id === '') return fail(-1, 'invalid arguments');
+      activePastes.forEach((pasteId, stop) => {
+        if (id === null || pasteId === id) stop();
+      });
+      return ok(null);
+    }),
     http.post(`${origin}/api/hid/reset`, () => ok({})),
     http.get(`${origin}/api/hid/shortcuts`, () => ok({ shortcuts: state.hid.shortcuts })),
     http.post(`${origin}/api/hid/shortcut`, async ({ request }) => {

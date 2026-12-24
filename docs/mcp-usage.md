@@ -148,6 +148,8 @@ Fields:
 | `text` | string | yes | Text to type. Unsupported characters are skipped. |
 | `delayMs` | integer | no | Delay between HID reports. Defaults to `30`. Clamped to `0..1000`. |
 
+The user can stop the text with **Keyboard > Stop typing** in the Web UI. If any text was left, the call fails with an error that says so. Do not send the text again without asking.
+
 Result:
 
 ```json

@@ -313,6 +313,7 @@ const en = {
     },
     keyboard: {
       errors: {
+        stopTyping: 'Unable to stop typing. Check the KVM connection and try again.',
         paste:
           'Unable to send the text to the remote device. Check the KVM connection and try again.'
       },
@@ -321,6 +322,8 @@ const en = {
       tips: 'Only standard keyboard letters and symbols are supported',
       placeholder: 'Please input',
       submit: 'Submit',
+      stopTyping: 'Stop typing',
+      typingStopped: 'Typing stopped. Part of the text may already be typed.',
       virtual: 'Keyboard',
       swapCommandCtrl: 'Swap Cmd and Ctrl',
       shortcut: {
