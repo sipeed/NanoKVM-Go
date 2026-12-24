@@ -281,6 +281,9 @@ Each routed frame produces one structured trace containing:
 - encoded HID report
 - dispatch result or error
 
+Pasted text may be a password, so traces that carry its keys omit the key state and mask the payload
+and HID report with `*`.
+
 The production manager does not retain trace history. The standalone input debug dashboard opens
 an authenticated newline-delimited JSON stream and stores received records only in that browser
 page's memory. Closing or refreshing the page releases the subscription and discards its local

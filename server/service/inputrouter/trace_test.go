@@ -5,8 +5,11 @@ import (
 	"bytes"
 	"net"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"NanoKVM-Server/service/hid"
 )
 
 func TestTraceEventIncludesStructuredSemanticState(t *testing.T) {
@@ -109,5 +112,63 @@ func readDebugRecord(t *testing.T, connection *net.UnixConn, want string) {
 	needle := []byte(`"stage":"` + want + `"`)
 	if !bytes.Contains(data, needle) {
 		t.Fatalf("debug record = %q, want stage %q", data, want)
+	}
+}
+
+func TestTracesDoNotRevealPastedKeys(t *testing.T) {
+	const typing = uint64(1)
+	const paste = hid.InternalInputSessionPaste
+	pasted := []byte{0x02, 0, 0x1d, 0, 0, 0, 0, 0}
+	typed := []byte{0, 0, 0x05, 0, 0, 0, 0, 0}
+	invalid := []byte{0x02, 1, 0x1d, 0, 0, 0, 0, 0}
+
+	output := &fakeOutput{}
+	traces := NewTraceHub(0)
+	stream, cancel := traces.Subscribe(16)
+	router := New(output, traces)
+
+	for _, err := range []error{
+		router.RouteVirtualKeyboardSession(paste, pasted),
+		router.RouteVirtualKeyboardSession(typing, typed),
+		// Releasing the other keyboard restores the key that paste still holds.
+		router.ReleaseInputSession(typing, "typing done"),
+		router.ReleaseInputSession(paste, "paste complete"),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := router.RouteVirtualKeyboardSession(paste, invalid); err == nil {
+		t.Fatal("invalid keyboard report was accepted")
+	}
+	if !bytes.Equal(output.writes[0], pasted) || !bytes.Equal(output.writes[2], pasted) {
+		t.Fatalf("pasted keys were not sent unchanged: %x", output.writes)
+	}
+
+	cancel()
+	const masked = "****************"
+	for _, want := range []struct {
+		session       uint64
+		stage, report string
+	}{
+		{paste, "internal-adapted", ""},
+		{paste, "dispatched", masked},
+		{typing, "internal-adapted", ""},
+		{typing, "dispatched", "0000050000000000"},
+		{typing, "restore", masked},
+		{paste, "release", masked},
+		{paste, "internal-adapted", ""},
+		{paste, "decode", ""},
+	} {
+		got := <-stream
+		if got.SessionID != want.session || got.Stage != want.stage || got.Report != want.report {
+			t.Errorf("trace = %+v, want %+v", got, want)
+		}
+		if want.session != paste && want.report != masked {
+			continue
+		}
+		if strings.Trim(got.Capture, "*") != "" || got.Semantic != nil || got.Meaning != "paste content redacted" {
+			t.Errorf("%s trace reveals the pasted key: %+v", got.Stage, got)
+		}
 	}
 }
