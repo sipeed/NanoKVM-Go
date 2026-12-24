@@ -1,5 +1,6 @@
 rootfs/kvmapp/* kvmapp/
 rootfs/res/* res/
+rootfs/usr/share/nanokvm-go/* usr/share/nanokvm-go/
 rootfs/usr/lib/systemd/journald.conf.d/* usr/lib/systemd/journald.conf.d/
 rootfs/usr/lib/systemd/system/tailscaled.service.d/* usr/lib/systemd/system/tailscaled.service.d/
 rootfs/usr/lib/systemd/system/nanokvm-netbird.service.d/* usr/lib/systemd/system/nanokvm-netbird.service.d/
