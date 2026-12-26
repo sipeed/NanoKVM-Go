@@ -170,14 +170,16 @@ func TestOfficialSSOCompletesAndBuildsAccessAddress(t *testing.T) {
 		t.Fatal(rsp)
 	}
 	options := <-m.options
-	if options["managementUrl"] != managementURL || options["adminURL"] != adminURL || options["isUnixDesktopClient"] != false {
+	assertKeepsStoredServer(t, options)
+	if options["isUnixDesktopClient"] != false {
 		t.Fatal(options)
 	}
 	if _, ok := options["setupKey"]; ok {
 		t.Fatal("unexpected setup key")
 	}
 	options = <-m.configuration
-	if options["profileName"] != "default" || options["managementUrl"] != managementURL || options["adminURL"] != adminURL {
+	assertKeepsStoredServer(t, options)
+	if options["profileName"] != "default" {
 		t.Fatal(options)
 	}
 	for _, key := range []string{"disableDns", "disableClientRoutes", "disableServerRoutes"} {
@@ -219,6 +221,27 @@ func TestOfficialSSOCompletesAndBuildsAccessAddress(t *testing.T) {
 	status = s.status(context.Background())
 	if status.State != "stopped" || status.AccessURL != "" {
 		t.Fatal(status)
+	}
+}
+
+// assertKeepsStoredServer fails if a daemon request would replace the
+// management or admin URL the device is already configured with.
+func assertKeepsStoredServer(t *testing.T, request map[string]any) {
+	t.Helper()
+	for _, key := range []string{"managementUrl", "adminURL"} {
+		if _, ok := request[key]; ok {
+			t.Fatalf("request overrides %s: %v", key, request)
+		}
+	}
+}
+
+func TestStartAndRestartKeepTheConfiguredServer(t *testing.T) {
+	m := newMockDaemon(t)
+	for _, handler := range []gin.HandlerFunc{m.service.Start, m.service.Restart} {
+		if rsp := invoke(t, handler, `{}`); rsp.Code != 0 {
+			t.Fatal(rsp)
+		}
+		assertKeepsStoredServer(t, <-m.configuration)
 	}
 }
 

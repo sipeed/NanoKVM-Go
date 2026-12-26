@@ -15,9 +15,6 @@ import (
 	"strings"
 )
 
-const managementURL = "https://api.netbird.io:443"
-const adminURL = "https://app.netbird.io:443"
-
 type daemonStatus struct {
 	Status        string `json:"status"`
 	DaemonVersion string `json:"daemonVersion"`
@@ -78,17 +75,17 @@ func (s *Service) request(ctx context.Context, method string, input, output any)
 func loginOptions() map[string]any {
 	// Keep configuration server-owned. Neither credentials nor server URLs are
 	// accepted from the browser. This peer only exposes the NanoKVM itself.
-	return map[string]any{
-		"managementUrl": managementURL, "adminURL": adminURL,
-		"isUnixDesktopClient": false, "profileName": "default",
-	}
+	return map[string]any{"isUnixDesktopClient": false, "profileName": "default"}
 }
 
 func peerConfig() map[string]any {
 	// v0.80.0 Login only persists the management URL and preshared key.
 	// Other preferences must be written using SetConfig before Login/Up.
+	// Management and admin URL are deliberately absent: the daemon keeps the
+	// stored ones (NetBird Cloud on a new device). Sending defaults here would
+	// overwrite a self-hosted server on every start.
 	return map[string]any{
-		"profileName": "default", "managementUrl": managementURL, "adminURL": adminURL,
+		"profileName":        "default",
 		"disableAutoConnect": false,
 		"disableDns":         true, "disableClientRoutes": true, "disableServerRoutes": true,
 		"serverSSHAllowed": false, "remoteJobsAllowed": false,
