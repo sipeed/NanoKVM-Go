@@ -31,13 +31,23 @@ export type NetBirdStatus = {
   authUrl: string;
   userCode: string;
   error: string;
+  managementUrl: string;
+};
+
+export type NetBirdLogin = {
+  managementUrl: string;
+  setupKey: string;
 };
 
 export function getStatus(signal?: AbortSignal) {
   return http.request({ method: 'get', url: '/api/extensions/netbird/status', signal });
 }
 
-export function runAction(action: NetBirdAction, challenge?: string) {
+export function runAction(action: NetBirdAction, challenge?: string, login?: NetBirdLogin) {
   const path = action === 'login_cancel' ? 'login/cancel' : action;
-  return http.post(`/api/extensions/netbird/${path}`, { challenge }, { timeout: 5 * 60_000 });
+  return http.post(
+    `/api/extensions/netbird/${path}`,
+    { ...login, challenge },
+    { timeout: 5 * 60_000 }
+  );
 }

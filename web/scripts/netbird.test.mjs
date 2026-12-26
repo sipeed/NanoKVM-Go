@@ -136,3 +136,17 @@ test('NetBird API exposes only official browser login and forwards action-bound 
   assert.equal(JSON.stringify(requests[0][1]), JSON.stringify({ challenge: 'login-proof' }));
   assert.equal(requests[1][0], '/api/extensions/netbird/login/cancel');
 });
+
+test('NetBird keeps the stored server unless the field was edited', () => {
+  const { loginRequest, netbirdCloudUrl, errorMessageKey } = load(`${component}/model.ts`);
+  // Objects from the vm context have their own prototypes.
+  const request = (server, key) => JSON.parse(JSON.stringify(loginRequest(server, key)));
+  assert.deepEqual(request(undefined, ' key '), { managementUrl: '', setupKey: 'key' });
+  assert.deepEqual(request(' https://netbird.example.com ', ''), {
+    managementUrl: 'https://netbird.example.com',
+    setupKey: ''
+  });
+  assert.deepEqual(request('  ', ''), { managementUrl: netbirdCloudUrl, setupKey: '' });
+  for (const code of ['keyLoginFailed', 'invalidServer', 'invalidSetupKey'])
+    assert.equal(errorMessageKey(code), `netbird.${code}`);
+});

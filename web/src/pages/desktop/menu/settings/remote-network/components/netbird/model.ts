@@ -1,6 +1,19 @@
-import type { NetBirdStatus } from '@/api/extensions/netbird.ts';
+import type { NetBirdLogin, NetBirdStatus } from '@/api/extensions/netbird.ts';
 
 import type { RemoteNetworkStatus } from '../../types.ts';
+
+export const netbirdCloudUrl = 'https://api.netbird.io:443';
+
+/**
+ * An untouched server field sends nothing, so the device keeps its server even
+ * if it could not be shown. A cleared field means NetBird Cloud.
+ */
+export function loginRequest(server: string | undefined, setupKey: string): NetBirdLogin {
+  return {
+    managementUrl: server === undefined ? '' : server.trim() || netbirdCloudUrl,
+    setupKey: setupKey.trim()
+  };
+}
 
 export function isLoginAvailable(status: NetBirdStatus | undefined): boolean {
   return Boolean(status?.enabled && status.running);
@@ -19,6 +32,9 @@ export function errorMessageKey(code: string): string {
     'installFailed',
     'loginFailed',
     'loginExpired',
+    'keyLoginFailed',
+    'invalidServer',
+    'invalidSetupKey',
     'startRequired',
     'logoutFailed',
     'tunUnavailable',

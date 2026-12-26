@@ -100,6 +100,7 @@ export type MockState = {
     enabled: boolean;
     authorized: boolean;
     state: 'notLogin' | 'authorizing' | 'connected' | 'offline';
+    managementUrl: string;
     authorizationPollsRemaining: number;
     busy: boolean;
     error: string;
@@ -344,6 +345,7 @@ export function createMockState(): MockState {
       enabled: false,
       authorized: false,
       state: 'notLogin',
+      managementUrl: 'https://api.netbird.io:443',
       authorizationPollsRemaining: 0,
       busy: false,
       error: ''

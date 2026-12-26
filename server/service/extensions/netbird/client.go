@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -72,10 +73,43 @@ func (s *Service) request(ctx context.Context, method string, input, output any)
 	return nil
 }
 
-func loginOptions() map[string]any {
-	// Keep configuration server-owned. Neither credentials nor server URLs are
-	// accepted from the browser. This peer only exposes the NanoKVM itself.
-	return map[string]any{"isUnixDesktopClient": false, "profileName": "default"}
+// loginOptions builds the daemon Login request. The management server and the
+// setup key are the only settings taken from the browser; everything else stays
+// server-owned, see peerConfig. This peer only exposes the NanoKVM itself.
+func loginOptions(managementURL, setupKey string) map[string]any {
+	options := map[string]any{"isUnixDesktopClient": false, "profileName": "default"}
+	if managementURL != "" {
+		options["managementUrl"] = managementURL
+	}
+	if setupKey != "" {
+		options["setupKey"] = setupKey
+	}
+	return options
+}
+
+// normalizeManagementURL accepts an https origin only, so that a setup key is
+// never sent in clear text. An empty value stays empty.
+func normalizeManagementURL(value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", nil
+	}
+	u, err := url.Parse(value)
+	if err != nil || len(value) > 512 || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
+		u.Path != "" && u.Path != "/" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		return "", errors.New("invalidServer")
+	}
+	return "https://" + u.Host, nil
+}
+
+var setupKeyPattern = regexp.MustCompile(`^[A-Za-z0-9-]{0,128}$`)
+
+func normalizeSetupKey(value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if !setupKeyPattern.MatchString(value) {
+		return "", errors.New("invalidSetupKey")
+	}
+	return value, nil
 }
 
 func peerConfig() map[string]any {

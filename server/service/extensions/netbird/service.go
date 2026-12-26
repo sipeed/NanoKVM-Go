@@ -3,9 +3,11 @@ package netbird
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -91,6 +93,11 @@ func NewService() *Service {
 }
 
 func (s *Service) mutate(c *gin.Context, action string, run func(context.Context) error) {
+	s.mutateWithChallenge(c, action, authservice.ReadSensitiveChallenge, run)
+}
+
+// mutateWithChallenge is for handlers that have already consumed the request body.
+func (s *Service) mutateWithChallenge(c *gin.Context, action string, challenge func(*gin.Context) string, run func(context.Context) error) {
 	var rsp proto.Response
 	op := int32(1)
 	if action == authservice.SensitiveActionNetBirdInstall {
@@ -101,7 +108,7 @@ func (s *Service) mutate(c *gin.Context, action string, run func(context.Context
 		return
 	}
 	defer s.operation.Store(0)
-	if s.requiresChallenge(action) && s.verifyChallenge(c, authservice.ReadSensitiveChallenge(c), action) != nil {
+	if s.requiresChallenge(action) && s.verifyChallenge(c, challenge(c), action) != nil {
 		rsp.ErrRsp(c, -3, "sensitive action verification required")
 		return
 	}
@@ -229,8 +236,33 @@ func (s *Service) Restart(c *gin.Context) {
 	})
 }
 
+func readLoginRequest(c *gin.Context) (req proto.NetBirdLoginReq, err error) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4<<10)
+	// An empty body is a plain SSO login.
+	if err := c.ShouldBind(&req); err != nil && !errors.Is(err, io.EOF) {
+		return req, errors.New("invalidRequest")
+	}
+	if req.ManagementURL, err = normalizeManagementURL(req.ManagementURL); err != nil {
+		return req, err
+	}
+	req.SetupKey, err = normalizeSetupKey(req.SetupKey)
+	return req, err
+}
+
 func (s *Service) Login(c *gin.Context) {
-	s.mutate(c, authservice.SensitiveActionNetBirdLogin, func(ctx context.Context) error {
+	req, err := readLoginRequest(c)
+	if err != nil {
+		var rsp proto.Response
+		rsp.ErrRsp(c, -1, err.Error())
+		return
+	}
+	challenge := func(c *gin.Context) string {
+		if value := strings.TrimSpace(req.Challenge); value != "" {
+			return value
+		}
+		return authservice.ReadSensitiveChallenge(c)
+	}
+	s.mutateWithChallenge(c, authservice.SensitiveActionNetBirdLogin, challenge, func(ctx context.Context) error {
 		if !s.installed() {
 			return errors.New("notInstalled")
 		}
@@ -256,7 +288,10 @@ func (s *Service) Login(c *gin.Context) {
 			return err
 		}
 		var reply loginResponse
-		if err := s.request(ctx, "Login", loginOptions(), &reply); err != nil {
+		if err := s.request(ctx, "Login", loginOptions(req.ManagementURL, req.SetupKey), &reply); err != nil {
+			if req.SetupKey != "" {
+				return errors.New("keyLoginFailed")
+			}
 			return errors.New("loginFailed")
 		}
 		if !reply.NeedsSSOLogin {
@@ -452,6 +487,15 @@ func (s *Service) status(ctx context.Context) proto.NetBirdStatusRsp {
 		out.Error = s.loginError
 	}
 	s.mu.Unlock()
+	if out.State == "notLogin" {
+		// The login form shows the server the daemon would register with.
+		var config struct {
+			ManagementURL string `json:"managementUrl"`
+		}
+		if s.request(ctx, "GetConfig", map[string]any{"profileName": "default"}, &config) == nil {
+			out.ManagementURL = config.ManagementURL
+		}
+	}
 	if out.Enabled && out.State == "connected" {
 		scheme, port := s.localEndpoint()
 		out.AccessURL = accessURL(scheme, port, out.IP)

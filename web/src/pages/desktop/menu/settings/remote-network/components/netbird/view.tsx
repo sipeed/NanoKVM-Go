@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Modal, Popconfirm, Spin, Typography } from 'antd';
+import { Alert, Button, Form, Input, Modal, Popconfirm, Spin, Typography } from 'antd';
 import { ArrowUpRightIcon, LogInIcon, LogOutIcon, ShieldCheckIcon } from 'lucide-react';
 
 import * as api from '@/api/extensions/netbird.ts';
@@ -14,7 +14,13 @@ import {
   TunnelInstall
 } from '../../tunnel-controls.tsx';
 import type { RemoteNetworkViewProps } from '../../types.ts';
-import { errorMessageKey, isLoginAvailable, toRemoteNetworkStatus } from './model.ts';
+import {
+  errorMessageKey,
+  isLoginAvailable,
+  loginRequest,
+  netbirdCloudUrl,
+  toRemoteNetworkStatus
+} from './model.ts';
 
 export const NetBirdView = ({ onBack, setLocked }: RemoteNetworkViewProps) => {
   const t = useRemoteNetworkMessages();
@@ -23,6 +29,9 @@ export const NetBirdView = ({ onBack, setLocked }: RemoteNetworkViewProps) => {
   const [action, setAction] = useState<api.NetBirdAction>();
   const [error, setError] = useState('');
   const [uninstallOpen, setUninstallOpen] = useState(false);
+  // undefined until edited, see loginRequest.
+  const [server, setServer] = useState<string>();
+  const [setupKey, setSetupKey] = useState('');
   const mounted = useRef(true);
   const inFlight = useRef(false);
   const revision = useRef(0);
@@ -66,6 +75,7 @@ export const NetBirdView = ({ onBack, setLocked }: RemoteNetworkViewProps) => {
       setError('startRequired');
       return;
     }
+    const login = next === 'login' ? loginRequest(server, setupKey) : undefined;
     inFlight.current = true;
     void runWithChallenge(`netbird_${next}`, 'netbird', async (challenge) => {
       inFlight.current = true;
@@ -73,7 +83,7 @@ export const NetBirdView = ({ onBack, setLocked }: RemoteNetworkViewProps) => {
       setAction(next);
       setError('');
       try {
-        const rsp = await api.runAction(next, challenge);
+        const rsp = await api.runAction(next, challenge, login);
         if (!mounted.current) return rsp;
         if (rsp.code === -3 || rsp.code === -4) return rsp;
         if (rsp.code !== 0) {
@@ -81,6 +91,10 @@ export const NetBirdView = ({ onBack, setLocked }: RemoteNetworkViewProps) => {
           return rsp;
         }
         setUninstallOpen(false);
+        if (login) {
+          setServer(undefined);
+          setSetupKey('');
+        }
         const current = await api.getStatus();
         if (mounted.current && current.code === 0) setStatus(current.data as api.NetBirdStatus);
         return rsp;
@@ -147,6 +161,44 @@ export const NetBirdView = ({ onBack, setLocked }: RemoteNetworkViewProps) => {
                 <p className="m-0 text-sm leading-6 text-neutral-400">
                   {t(isLoginAvailable(status) ? 'netbird.loginHint' : 'netbird.startRequired')}
                 </p>
+                {isLoginAvailable(status) && (
+                  <Form layout="vertical" requiredMark={false}>
+                    <Form.Item
+                      label={t('netbird.server')}
+                      htmlFor="netbird-server"
+                      extra={t('netbird.serverHint')}
+                    >
+                      <Input
+                        id="netbird-server"
+                        size="large"
+                        type="url"
+                        value={server ?? status.managementUrl}
+                        placeholder={netbirdCloudUrl}
+                        maxLength={512}
+                        disabled={busy}
+                        onChange={(event) => setServer(event.target.value)}
+                        onPressEnter={() => perform('login')}
+                      />
+                    </Form.Item>
+                    <Form.Item
+                      className="!mb-0"
+                      label={t('netbird.setupKey')}
+                      htmlFor="netbird-setup-key"
+                      extra={t('netbird.setupKeyHint')}
+                    >
+                      <Input.Password
+                        id="netbird-setup-key"
+                        size="large"
+                        autoComplete="new-password"
+                        value={setupKey}
+                        maxLength={128}
+                        disabled={busy}
+                        onChange={(event) => setSetupKey(event.target.value)}
+                        onPressEnter={() => perform('login')}
+                      />
+                    </Form.Item>
+                  </Form>
+                )}
                 <div className="flex justify-end">
                   <Button
                     type="primary"
