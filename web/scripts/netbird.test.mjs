@@ -118,7 +118,7 @@ test('NetBird protection requires verification when its policy is enabled or mis
   assert.equal((await gate.resolveProtectionRequiresChallenge('netbird')).requireChallenge, false);
 });
 
-test('NetBird API exposes only official browser login and forwards action-bound challenges', async () => {
+test('NetBird API forwards action-bound challenges and the login fields', async () => {
   const requests = [];
   const api = load('src/api/extensions/netbird.ts', {
     '@/lib/http.ts': {
@@ -135,6 +135,12 @@ test('NetBird API exposes only official browser login and forwards action-bound 
   assert.equal(requests[0][0], '/api/extensions/netbird/login');
   assert.equal(JSON.stringify(requests[0][1]), JSON.stringify({ challenge: 'login-proof' }));
   assert.equal(requests[1][0], '/api/extensions/netbird/login/cancel');
+  const login = { managementUrl: 'https://netbird.example.com', setupKey: 'key' };
+  await api.runAction('login', 'login-proof', login);
+  assert.equal(
+    JSON.stringify(requests[2][1]),
+    JSON.stringify({ ...login, challenge: 'login-proof' })
+  );
 });
 
 test('NetBird keeps the stored server unless the field was edited', () => {
@@ -149,4 +155,21 @@ test('NetBird keeps the stored server unless the field was edited', () => {
   assert.deepEqual(request('  ', ''), { managementUrl: netbirdCloudUrl, setupKey: '' });
   for (const code of ['keyLoginFailed', 'invalidServer', 'invalidSetupKey'])
     assert.equal(errorMessageKey(code), `netbird.${code}`);
+});
+
+test('NetBird offers the name first, then IPv6, then IPv4', () => {
+  const { accessUrls } = load(`${component}/model.ts`);
+  const status = {
+    enabled: true,
+    state: 'connected',
+    nameUrl: 'https://nanokvm.netbird.example',
+    ipv6Url: 'https://[fd00::25]',
+    accessUrl: 'https://100.91.0.25'
+  };
+  const urls = (changes) => JSON.stringify(accessUrls({ ...status, ...changes }));
+  assert.equal(urls({}), JSON.stringify([status.nameUrl, status.ipv6Url, status.accessUrl]));
+  assert.equal(urls({ nameUrl: '', ipv6Url: '' }), JSON.stringify([status.accessUrl]));
+  assert.equal(urls({ accessUrl: '', nameUrl: '' }), JSON.stringify([status.ipv6Url]));
+  assert.equal(urls({ state: 'offline' }), '[]');
+  assert.equal(urls({ enabled: false }), '[]');
 });

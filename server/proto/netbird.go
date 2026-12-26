@@ -22,4 +22,9 @@ type NetBirdStatusRsp struct {
 	Error     string `json:"error"`
 	// ManagementURL is only reported while a login is possible.
 	ManagementURL string `json:"managementUrl"`
+	IPv6          string `json:"ipv6"`
+	// NameURL and IPv6URL are the access addresses by FQDN and IPv6; AccessURL
+	// stays the IPv4 one.
+	NameURL string `json:"nameUrl"`
+	IPv6URL string `json:"ipv6Url"`
 }

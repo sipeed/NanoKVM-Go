@@ -7,7 +7,7 @@ The API is under `/api/extensions/netbird`:
 
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
-| `/status` | GET | State, addresses and access URL |
+| `/status` | GET | State, addresses and access URLs |
 | `/install`, `/uninstall` | POST | Add or remove the client |
 | `/start`, `/stop`, `/restart` | POST | Control the service |
 | `/login`, `/login/cancel` | POST | Register the device, or abort the SSO login |
@@ -44,8 +44,12 @@ restart and enable do not change it.
 | `authUrl`, `userCode` | `authorizing` | SSO login to complete in a browser |
 | `name` | when the daemon knows it | FQDN of the peer |
 | `ip` | connected, if the peer has one | NetBird IPv4 address |
+| `ipv6` | connected, if the peer has one | NetBird IPv6 address |
+| `nameUrl` | connected and enabled | Access URL by FQDN, only if the FQDN is a plain host name |
+| `ipv6Url` | connected and enabled | Access URL by IPv6 address |
 | `accessUrl` | connected and enabled | Access URL by IPv4 address |
 | `managementUrl` | `notLogin` | Server a login would register with |
 
 The device counts as connected when the management connection is up and the
-peer has an IPv4 address.
+peer has an IPv4 or an IPv6 address. The page offers the access URLs in this
+order: `nameUrl`, `ipv6Url`, `accessUrl`.

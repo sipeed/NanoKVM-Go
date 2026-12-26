@@ -15,6 +15,7 @@ import {
 } from '../../tunnel-controls.tsx';
 import type { RemoteNetworkViewProps } from '../../types.ts';
 import {
+  accessUrls,
   errorMessageKey,
   isLoginAvailable,
   loginRequest,
@@ -112,6 +113,7 @@ export const NetBirdView = ({ onBack, setLocked }: RemoteNetworkViewProps) => {
 
   const needsInstall = status?.state === 'notInstalled' || status?.state === 'installing';
   const canLogin = status && ['stopped', 'notLogin'].includes(status.state);
+  const links = status ? accessUrls(status) : [];
 
   return (
     <>
@@ -272,8 +274,19 @@ export const NetBirdView = ({ onBack, setLocked }: RemoteNetworkViewProps) => {
                       </Typography.Paragraph>
                     </div>
                   )}
-                  {status.enabled && status.state === 'connected' && status.accessUrl ? (
-                    <TunnelAccessLink provider="netbird" url={status.accessUrl} />
+                  {status.ipv6 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                      <span className="text-neutral-400">NetBird IPv6</span>
+                      <Typography.Paragraph
+                        copyable={{ text: status.ipv6 }}
+                        className="!mb-0 break-all font-mono !text-sm"
+                      >
+                        <span className="me-3">{status.ipv6}</span>
+                      </Typography.Paragraph>
+                    </div>
+                  )}
+                  {links.length > 0 ? (
+                    links.map((url) => <TunnelAccessLink key={url} provider="netbird" url={url} />)
                   ) : (
                     <p role="status" className="m-0 text-sm text-neutral-400">
                       {t(`netbird.${status.state}`)}

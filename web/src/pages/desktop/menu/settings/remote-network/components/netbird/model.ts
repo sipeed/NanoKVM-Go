@@ -15,6 +15,12 @@ export function loginRequest(server: string | undefined, setupKey: string): NetB
   };
 }
 
+/** Access addresses in the order of preference: name, IPv6, IPv4. */
+export function accessUrls(status: NetBirdStatus): string[] {
+  if (!status.enabled || status.state !== 'connected') return [];
+  return [status.nameUrl, status.ipv6Url, status.accessUrl].filter(Boolean);
+}
+
 export function isLoginAvailable(status: NetBirdStatus | undefined): boolean {
   return Boolean(status?.enabled && status.running);
 }

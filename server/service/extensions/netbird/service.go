@@ -466,7 +466,8 @@ func (s *Service) status(ctx context.Context) proto.NetBirdStatusRsp {
 		out.State = "connecting"
 	case "Connected":
 		out.IP = peerAddress(reply.FullStatus.LocalPeerState.IP)
-		if reply.FullStatus.ManagementState.Connected && out.IP != "" {
+		out.IPv6 = peerAddress(reply.FullStatus.LocalPeerState.IPv6)
+		if reply.FullStatus.ManagementState.Connected && (out.IP != "" || out.IPv6 != "") {
 			out.State = "connected"
 		} else {
 			out.State = "offline"
@@ -498,7 +499,15 @@ func (s *Service) status(ctx context.Context) proto.NetBirdStatusRsp {
 	}
 	if out.Enabled && out.State == "connected" {
 		scheme, port := s.localEndpoint()
-		out.AccessURL = accessURL(scheme, port, out.IP)
+		if out.IP != "" {
+			out.AccessURL = accessURL(scheme, port, out.IP)
+		}
+		if out.IPv6 != "" {
+			out.IPv6URL = accessURL(scheme, port, out.IPv6)
+		}
+		if name := peerName(out.Name); name != "" {
+			out.NameURL = accessURL(scheme, port, name)
+		}
 	}
 	return out
 }

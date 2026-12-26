@@ -33,6 +33,8 @@ type mockDaemon struct {
 	logoutFails   atomic.Bool
 	// setupKeys are accepted by the mock without a browser login.
 	setupKeys atomic.Bool
+	// ipv6Only reports a peer without an IPv4 address.
+	ipv6Only atomic.Bool
 }
 
 func newMockDaemon(t *testing.T) *mockDaemon {
@@ -71,12 +73,16 @@ func newMockDaemon(t *testing.T) *mockDaemon {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/daemon.DaemonService/Status":
-			st, ip := "NeedsLogin", ""
+			st, ip, ipv6 := "NeedsLogin", "", ""
 			if m.connected.Load() {
 				st = "Connected"
 				ip = "100.91.0.25/16"
+				ipv6 = "fd00:91::25/64"
+				if m.ipv6Only.Load() {
+					ip = ""
+				}
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"status": st, "daemonVersion": NetBirdVersion, "fullStatus": map[string]any{"managementState": map[string]bool{"connected": m.connected.Load()}, "localPeerState": map[string]string{"IP": ip, "fqdn": "nanokvm.netbird.cloud"}}})
+			_ = json.NewEncoder(w).Encode(map[string]any{"status": st, "daemonVersion": NetBirdVersion, "fullStatus": map[string]any{"managementState": map[string]bool{"connected": m.connected.Load()}, "localPeerState": map[string]string{"IP": ip, "ipv6": ipv6, "fqdn": "nanokvm.netbird.cloud"}}})
 		case "/daemon.DaemonService/GetConfig":
 			_, _ = w.Write([]byte(`{"managementUrl":"https://netbird.example.com:443"}`))
 		case "/daemon.DaemonService/SetConfig":
@@ -356,6 +362,65 @@ func TestStatusReportsTheConfiguredServerBeforeLogin(t *testing.T) {
 	m.connected.Store(true)
 	if status := m.service.status(context.Background()); status.ManagementURL != "" {
 		t.Fatal(status)
+	}
+}
+
+func TestConnectedStatusOffersTheNameAndShowsIPv6(t *testing.T) {
+	m := newMockDaemon(t)
+	m.connected.Store(true)
+	status := m.service.status(context.Background())
+	if status.IPv6 != "fd00:91::25" || status.NameURL != "https://nanokvm.netbird.cloud:8443" ||
+		status.IPv6URL != "https://[fd00:91::25]:8443" || status.AccessURL != "https://100.91.0.25:8443" {
+		t.Fatal(status)
+	}
+	m.enabled.Store(false)
+	if status := m.service.status(context.Background()); status.NameURL != "" || status.IPv6URL != "" || status.AccessURL != "" {
+		t.Fatal(status)
+	}
+}
+
+func TestPeerWithoutIPv4IsConnectedOverIPv6(t *testing.T) {
+	m := newMockDaemon(t)
+	m.connected.Store(true)
+	m.ipv6Only.Store(true)
+	status := m.service.status(context.Background())
+	if status.State != "connected" || status.IP != "" || status.AccessURL != "" || status.IPv6URL != "https://[fd00:91::25]:8443" {
+		t.Fatal(status)
+	}
+}
+
+func TestIPv6ManagementServerAddressIsAccepted(t *testing.T) {
+	for given, want := range map[string]string{
+		"https://[fd00::1]":       "https://[fd00::1]",
+		"https://[fd00::1]:8443/": "https://[fd00::1]:8443",
+	} {
+		m := newMockDaemon(t)
+		if rsp := invoke(t, m.service.Login, `{"managementUrl":"`+given+`"}`); rsp.Code != 0 {
+			t.Fatal(given, rsp)
+		}
+		if options := <-m.options; options["managementUrl"] != want {
+			t.Fatal(given, options)
+		}
+	}
+}
+
+func TestPeerNameAcceptsOnlyHostNames(t *testing.T) {
+	for value, want := range map[string]string{
+		"nanokvm.netbird.cloud":  "nanokvm.netbird.cloud",
+		"nanokvm.netbird.cloud.": "nanokvm.netbird.cloud",
+		"NanoKVM-1.mesh.example": "NanoKVM-1.mesh.example",
+		"":                       "",
+		"nanokvm":                "",
+		"-a.example":             "",
+		"a..example":             "",
+		"a.example/path":         "",
+		"user@a.example":         "",
+		"a.example:443":          "",
+		"a b.example":            "",
+	} {
+		if got := peerName(value); got != want {
+			t.Fatal(value, got)
+		}
 	}
 }
 

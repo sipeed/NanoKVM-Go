@@ -25,6 +25,7 @@ type daemonStatus struct {
 		} `json:"managementState"`
 		LocalPeerState struct {
 			IP   string `json:"IP"`
+			IPv6 string `json:"ipv6"`
 			FQDN string `json:"fqdn"`
 		} `json:"localPeerState"`
 	} `json:"fullStatus"`
@@ -150,13 +151,24 @@ func peerAddress(value string) string {
 	return ip.String()
 }
 
-func accessURL(scheme string, port int, ip string) string {
-	host := ip
+var hostNamePattern = regexp.MustCompile(`(?i)^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`)
+
+// peerName returns the FQDN if it can be used as the host of a URL.
+func peerName(value string) string {
+	value = strings.TrimSuffix(value, ".")
+	if len(value) > 253 || !hostNamePattern.MatchString(value) {
+		return ""
+	}
+	return value
+}
+
+func accessURL(scheme string, port int, address string) string {
+	host := address
 	if strings.Contains(host, ":") {
 		host = "[" + host + "]"
 	}
 	if scheme == "https" && port != 443 || scheme == "http" && port != 80 {
-		host = net.JoinHostPort(ip, strconv.Itoa(port))
+		host = net.JoinHostPort(address, strconv.Itoa(port))
 	}
 	return (&url.URL{Scheme: scheme, Host: host}).String()
 }

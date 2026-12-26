@@ -32,6 +32,9 @@ export type NetBirdStatus = {
   userCode: string;
   error: string;
   managementUrl: string;
+  ipv6: string;
+  nameUrl: string;
+  ipv6Url: string;
 };
 
 export type NetBirdLogin = {
