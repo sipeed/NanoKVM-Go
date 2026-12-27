@@ -7,6 +7,7 @@ import { LowPower } from './low-power.tsx';
 import { RebootToFlashing } from './reboot-to-flashing.tsx';
 import { StaticIp } from './static-ip.tsx';
 import { Swap } from './swap.tsx';
+import { Syslog } from './syslog.tsx';
 import { Uac2FunctionName } from './uac2-function-name.tsx';
 import { UsbId } from './usb-id.tsx';
 
@@ -26,6 +27,7 @@ export const Advanced = () => {
               <LowPower />
               <Swap />
               <StaticIp />
+              <Syslog />
               <UsbId />
               <DiskInquiry />
               <DiskInquiryCdrom />

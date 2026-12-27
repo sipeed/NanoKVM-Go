@@ -267,6 +267,7 @@ function loadLocaleFiles() {
   const inputProfileMessages = loadTsModule(path.join(i18nRoot, 'input-profile.ts'));
   const onboardingMessages = loadTsModule(path.join(i18nRoot, 'onboarding.ts'));
   const remoteNetworkMessages = loadTsModule(path.join(i18nRoot, 'remote-network.ts'));
+  const syslogMessages = loadTsModule(path.join(i18nRoot, 'syslog.ts'));
   const localeFiles = fs
     .readdirSync(localeRoot)
     .filter((name) => name.endsWith('.ts'))
@@ -323,7 +324,8 @@ function loadLocaleFiles() {
           onboarding: onboardingMessages(language),
           settings: {
             ...withUpdate.settings,
-            remoteNetwork: remoteNetworkMessages(language)
+            remoteNetwork: remoteNetworkMessages(language),
+            syslog: syslogMessages(language)
           },
           mouse: {
             ...withUpdate.mouse,

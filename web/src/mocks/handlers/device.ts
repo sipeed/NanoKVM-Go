@@ -292,7 +292,30 @@ const fingerRobotDebugTestFields = new Set([
 ]);
 
 export function createDeviceHandlers(origin: string, state: MockState) {
+  let syslog = { enabled: false, host: '', port: 514, protocol: 'udp' };
+  const syslogStatus = () => ({
+    ...syslog,
+    connected: syslog.enabled,
+    sent: syslog.enabled ? 214 : 0,
+    dropped: 0,
+    lastError: ''
+  });
+
   return [
+    http.get(`${origin}/api/vm/syslog`, () => ok(syslogStatus())),
+    http.post(`${origin}/api/vm/syslog`, async ({ request }) => {
+      const body = await readJsonObject(request);
+      const enabled = readBoolean(body, 'enabled');
+      const host = readString(body, 'host');
+      const port = readNumber(body, 'port');
+      const protocol = readString(body, 'protocol');
+      if (enabled === null || host === null || port === null || protocol === null) {
+        return fail(-1, 'invalid arguments', syslogStatus());
+      }
+      if (enabled && !host) return fail(-2, 'server is required', syslogStatus());
+      syslog = { enabled, host, port, protocol };
+      return ok(syslogStatus());
+    }),
     http.get(`${origin}/api/vm/info`, () =>
       ok({
         image: 'mock-image-2026.01',
