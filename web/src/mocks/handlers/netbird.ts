@@ -37,10 +37,14 @@ export function createNetBirdHandlers(origin: string, state: MockState) {
         version: nb.installed ? '0.80.0' : '',
         name: connected ? 'NanoKVM.netbird.cloud' : '',
         ip: connected ? '100.91.0.25' : '',
+        ipv6: connected ? 'fd00:91::25' : '',
         accessUrl: connected ? 'https://100.91.0.25' : '',
+        nameUrl: connected ? 'https://nanokvm.netbird.cloud' : '',
+        ipv6Url: connected ? 'https://[fd00:91::25]' : '',
         authUrl: authorizing ? 'https://app.netbird.io/' : '',
         userCode: authorizing ? 'MOCK-CODE' : '',
-        error: nb.error
+        error: nb.error,
+        managementUrl: running && nb.state === 'notLogin' ? nb.managementUrl : ''
       });
     }),
     ...(
@@ -98,6 +102,8 @@ export function createNetBirdHandlers(origin: string, state: MockState) {
             break;
           case 'login':
             if (nb.state === 'authorizing') break;
+            if (body.managementUrl) nb.managementUrl = String(body.managementUrl);
+            if (body.setupKey) nb.authorized = true;
             nb.state = nb.authorized ? 'connected' : 'authorizing';
             nb.authorizationPollsRemaining = 3;
             break;

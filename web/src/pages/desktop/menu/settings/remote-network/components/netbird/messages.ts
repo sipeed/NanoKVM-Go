@@ -46,7 +46,16 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       'The device has not been bound yet. Please login and bind this device to your account.',
     'netbird.cancelLogin': 'Cancel',
     'netbird.loginFailed': 'The operation failed. Refresh and try again.',
-    'netbird.logoutFailed': 'Logout failed.'
+    'netbird.logoutFailed': 'Logout failed.',
+    'netbird.server': 'Management server',
+    'netbird.serverHint':
+      'Change this to use a self-hosted NetBird server. An empty field means NetBird Cloud.',
+    'netbird.setupKey': 'Setup key (optional)',
+    'netbird.setupKeyHint':
+      'Registers the device without a browser login. The NanoKVM does not store the key.',
+    'netbird.invalidServer': 'Enter the management server as an https:// address without a path.',
+    'netbird.invalidSetupKey': 'The setup key contains invalid characters.',
+    'netbird.keyLoginFailed': 'Login failed. Check the management server and the setup key.'
   },
   zh: {
     'netbird.statusNotInstalled': '未安装',
@@ -87,7 +96,14 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
     'netbird.loginHint': '该设备尚未绑定，请点击登录并将这台设备绑定到您的账号。',
     'netbird.cancelLogin': '取消',
     'netbird.loginFailed': '操作失败，请刷新后重试。',
-    'netbird.logoutFailed': '退出失败。'
+    'netbird.logoutFailed': '退出失败。',
+    'netbird.server': '管理服务器',
+    'netbird.serverHint': '如使用自建 NetBird 服务器，请修改此地址。留空表示使用 NetBird Cloud。',
+    'netbird.setupKey': '设置密钥（可选）',
+    'netbird.setupKeyHint': '无需浏览器登录即可注册设备。NanoKVM 不会保存该密钥。',
+    'netbird.invalidServer': '请输入以 https:// 开头且不含路径的管理服务器地址。',
+    'netbird.invalidSetupKey': '设置密钥包含无效字符。',
+    'netbird.keyLoginFailed': '登录失败，请检查管理服务器和设置密钥。'
   },
   zh_tw: {
     'netbird.statusNotInstalled': '未安裝',
@@ -128,7 +144,15 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
     'netbird.loginHint': '設備尚未綁定。請登入並將該裝置綁定到您的帳戶。',
     'netbird.cancelLogin': '取消',
     'netbird.loginFailed': '操作失敗，請重新整理後重試。',
-    'netbird.logoutFailed': '登出失敗。'
+    'netbird.logoutFailed': '登出失敗。',
+    'netbird.server': '管理伺服器',
+    'netbird.serverHint':
+      '若使用自行架設的 NetBird 伺服器，請修改此位址。留空代表使用 NetBird Cloud。',
+    'netbird.setupKey': '設定金鑰（選填）',
+    'netbird.setupKeyHint': '不需瀏覽器登入即可註冊裝置。NanoKVM 不會儲存此金鑰。',
+    'netbird.invalidServer': '請輸入以 https:// 開頭且不含路徑的管理伺服器位址。',
+    'netbird.invalidSetupKey': '設定金鑰包含無效字元。',
+    'netbird.keyLoginFailed': '登入失敗，請檢查管理伺服器和設定金鑰。'
   },
   ja: {
     'netbird.statusNotInstalled': '未インストール',
@@ -175,7 +199,17 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       'デバイスはまだバインドされていません。ログインしてこのデバイスをアカウントにバインドしてください。',
     'netbird.cancelLogin': 'キャンセル',
     'netbird.loginFailed': '操作に失敗しました。再読み込みして再試行してください。',
-    'netbird.logoutFailed': 'ログアウトに失敗しました。'
+    'netbird.logoutFailed': 'ログアウトに失敗しました。',
+    'netbird.server': '管理サーバー',
+    'netbird.serverHint':
+      'セルフホストの NetBird サーバーを使う場合は変更してください。空欄の場合は NetBird Cloud を使います。',
+    'netbird.setupKey': 'セットアップキー（任意）',
+    'netbird.setupKeyHint':
+      'ブラウザーでのログインなしでデバイスを登録します。NanoKVM はキーを保存しません。',
+    'netbird.invalidServer': '管理サーバーはパスを含まない https:// アドレスで入力してください。',
+    'netbird.invalidSetupKey': 'セットアップキーに使用できない文字が含まれています。',
+    'netbird.keyLoginFailed':
+      'ログインに失敗しました。管理サーバーとセットアップキーを確認してください。'
   },
   ko: {
     'netbird.statusNotInstalled': '설치되지 않음',
@@ -221,7 +255,16 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       '이 기기는 현재 연동 되지 않았습니다. 로그인해서 계정에 이 장치를 연동하세요.',
     'netbird.cancelLogin': '취소',
     'netbird.loginFailed': '작업에 실패했습니다. 새로고침 후 다시 시도하세요.',
-    'netbird.logoutFailed': '로그아웃하지 못했습니다.'
+    'netbird.logoutFailed': '로그아웃하지 못했습니다.',
+    'netbird.server': '관리 서버',
+    'netbird.serverHint':
+      '자체 호스팅 NetBird 서버를 사용하려면 변경하세요. 비워 두면 NetBird Cloud를 사용합니다.',
+    'netbird.setupKey': '설정 키(선택 사항)',
+    'netbird.setupKeyHint':
+      '브라우저 로그인 없이 기기를 등록합니다. NanoKVM은 키를 저장하지 않습니다.',
+    'netbird.invalidServer': '관리 서버를 경로가 없는 https:// 주소로 입력하세요.',
+    'netbird.invalidSetupKey': '설정 키에 사용할 수 없는 문자가 있습니다.',
+    'netbird.keyLoginFailed': '로그인에 실패했습니다. 관리 서버와 설정 키를 확인하세요.'
   },
   de: {
     'netbird.statusNotInstalled': 'Nicht installiert',
@@ -269,7 +312,16 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       'Das Gerät konnte noch nicht gefunden werden. Bitte melden Sie sich an und verknüpfen Sie dieses Gerät mit Ihrem Konto.',
     'netbird.cancelLogin': 'Abbrechen',
     'netbird.loginFailed': 'Vorgang fehlgeschlagen. Aktualisieren und erneut versuchen.',
-    'netbird.logoutFailed': 'Abmeldung fehlgeschlagen.'
+    'netbird.logoutFailed': 'Abmeldung fehlgeschlagen.',
+    'netbird.server': 'Management-Server',
+    'netbird.serverHint':
+      'Für einen selbst gehosteten NetBird-Server ändern. Ein leeres Feld bedeutet NetBird Cloud.',
+    'netbird.setupKey': 'Setup-Key (optional)',
+    'netbird.setupKeyHint':
+      'Registriert das Gerät ohne Anmeldung im Browser. Der NanoKVM speichert den Schlüssel nicht.',
+    'netbird.invalidServer': 'Gib den Management-Server als https://-Adresse ohne Pfad ein.',
+    'netbird.invalidSetupKey': 'Der Setup-Key enthält ungültige Zeichen.',
+    'netbird.keyLoginFailed': 'Anmeldung fehlgeschlagen. Prüfe Management-Server und Setup-Key.'
   },
   fr: {
     'netbird.statusNotInstalled': 'Non installé',
@@ -317,7 +369,18 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       "L'appareil n'est pas relié. Connectez-vous et liez cet appareil à votre compte.",
     'netbird.cancelLogin': 'Annuler',
     'netbird.loginFailed': 'L’opération a échoué. Actualisez et réessayez.',
-    'netbird.logoutFailed': 'Échec de la déconnexion.'
+    'netbird.logoutFailed': 'Échec de la déconnexion.',
+    'netbird.server': 'Serveur de gestion',
+    'netbird.serverHint':
+      'Modifiez-le pour utiliser un serveur NetBird auto-hébergé. Un champ vide désigne NetBird Cloud.',
+    'netbird.setupKey': 'Clé de configuration (facultatif)',
+    'netbird.setupKeyHint':
+      'Enregistre l’appareil sans connexion dans le navigateur. Le NanoKVM ne conserve pas la clé.',
+    'netbird.invalidServer':
+      'Saisissez le serveur de gestion sous forme d’adresse https:// sans chemin.',
+    'netbird.invalidSetupKey': 'La clé de configuration contient des caractères non valides.',
+    'netbird.keyLoginFailed':
+      'Échec de la connexion. Vérifiez le serveur de gestion et la clé de configuration.'
   },
   es: {
     'netbird.statusNotInstalled': 'Sin instalar',
@@ -365,7 +428,18 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       'El dispositivo aún no ha sido vinculado. Por favor, inicia sesión y vincula este dispositivo a tu cuenta.',
     'netbird.cancelLogin': 'Cancelar',
     'netbird.loginFailed': 'La operación falló. Actualiza y vuelve a intentarlo.',
-    'netbird.logoutFailed': 'No se pudo cerrar sesión.'
+    'netbird.logoutFailed': 'No se pudo cerrar sesión.',
+    'netbird.server': 'Servidor de administración',
+    'netbird.serverHint':
+      'Cámbielo para usar un servidor NetBird autoalojado. Un campo vacío significa NetBird Cloud.',
+    'netbird.setupKey': 'Clave de configuración (opcional)',
+    'netbird.setupKeyHint':
+      'Registra el dispositivo sin iniciar sesión en el navegador. El NanoKVM no guarda la clave.',
+    'netbird.invalidServer':
+      'Introduzca el servidor de administración como una dirección https:// sin ruta.',
+    'netbird.invalidSetupKey': 'La clave de configuración contiene caracteres no válidos.',
+    'netbird.keyLoginFailed':
+      'Error al iniciar sesión. Compruebe el servidor de administración y la clave de configuración.'
   },
   it: {
     'netbird.statusNotInstalled': 'Non installato',
@@ -412,7 +486,18 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       'Il dispositivo non è ancora stato associato. Effettua il login e associa questo dispositivo al tuo account.',
     'netbird.cancelLogin': 'Annulla',
     'netbird.loginFailed': 'Operazione non riuscita. Aggiorna e riprova.',
-    'netbird.logoutFailed': 'Disconnessione non riuscita.'
+    'netbird.logoutFailed': 'Disconnessione non riuscita.',
+    'netbird.server': 'Server di gestione',
+    'netbird.serverHint':
+      'Modificalo per usare un server NetBird self-hosted. Un campo vuoto indica NetBird Cloud.',
+    'netbird.setupKey': 'Chiave di configurazione (facoltativa)',
+    'netbird.setupKeyHint':
+      'Registra il dispositivo senza accesso dal browser. Il NanoKVM non memorizza la chiave.',
+    'netbird.invalidServer':
+      'Inserisci il server di gestione come indirizzo https:// senza percorso.',
+    'netbird.invalidSetupKey': 'La chiave di configurazione contiene caratteri non validi.',
+    'netbird.keyLoginFailed':
+      'Accesso non riuscito. Controlla il server di gestione e la chiave di configurazione.'
   },
   nl: {
     'netbird.statusNotInstalled': 'Niet geïnstalleerd',
@@ -460,7 +545,16 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       'Het apparaat is nog niet gekoppeld. Log in en koppel dit apparaat aan uw account.',
     'netbird.cancelLogin': 'Annuleren',
     'netbird.loginFailed': 'De bewerking is mislukt. Vernieuw en probeer opnieuw.',
-    'netbird.logoutFailed': 'Afmelden is mislukt.'
+    'netbird.logoutFailed': 'Afmelden is mislukt.',
+    'netbird.server': 'Beheerserver',
+    'netbird.serverHint':
+      'Wijzig dit om een zelf gehoste NetBird-server te gebruiken. Een leeg veld betekent NetBird Cloud.',
+    'netbird.setupKey': 'Setupsleutel (optioneel)',
+    'netbird.setupKeyHint':
+      'Registreert het apparaat zonder aanmelding in de browser. De NanoKVM bewaart de sleutel niet.',
+    'netbird.invalidServer': 'Voer de beheerserver in als een https://-adres zonder pad.',
+    'netbird.invalidSetupKey': 'De setupsleutel bevat ongeldige tekens.',
+    'netbird.keyLoginFailed': 'Aanmelden mislukt. Controleer de beheerserver en de setupsleutel.'
   },
   da: {
     'netbird.statusNotInstalled': 'Ikke installeret',
@@ -507,7 +601,17 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       'Enheden er ikke tilknyttet en NetBird-konto endnu. Log ind for at fuldføre tilknytningen til din konto.',
     'netbird.cancelLogin': 'Annuller',
     'netbird.loginFailed': 'Handlingen mislykkedes. Opdater og prøv igen.',
-    'netbird.logoutFailed': 'Log ud mislykkedes.'
+    'netbird.logoutFailed': 'Log ud mislykkedes.',
+    'netbird.server': 'Administrationsserver',
+    'netbird.serverHint':
+      'Ret den for at bruge en selvhostet NetBird-server. Et tomt felt betyder NetBird Cloud.',
+    'netbird.setupKey': 'Opsætningsnøgle (valgfri)',
+    'netbird.setupKeyHint':
+      'Registrerer enheden uden login i browseren. NanoKVM gemmer ikke nøglen.',
+    'netbird.invalidServer': 'Angiv administrationsserveren som en https://-adresse uden sti.',
+    'netbird.invalidSetupKey': 'Opsætningsnøglen indeholder ugyldige tegn.',
+    'netbird.keyLoginFailed':
+      'Login mislykkedes. Kontrollér administrationsserveren og opsætningsnøglen.'
   },
   nb: {
     'netbird.statusNotInstalled': 'Ikke installert',
@@ -554,7 +658,17 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       'Denne enheten er ikke knyttet til din konto enda. Vennligst logg inn og knytt den til kontoen din..',
     'netbird.cancelLogin': 'Avbryt',
     'netbird.loginFailed': 'Handlingen mislyktes. Oppdater og prøv igjen.',
-    'netbird.logoutFailed': 'Kunne ikke logge ut.'
+    'netbird.logoutFailed': 'Kunne ikke logge ut.',
+    'netbird.server': 'Administrasjonsserver',
+    'netbird.serverHint':
+      'Endre den for å bruke en selvdriftet NetBird-server. Et tomt felt betyr NetBird Cloud.',
+    'netbird.setupKey': 'Oppsettsnøkkel (valgfri)',
+    'netbird.setupKeyHint':
+      'Registrerer enheten uten innlogging i nettleseren. NanoKVM lagrer ikke nøkkelen.',
+    'netbird.invalidServer': 'Skriv inn administrasjonsserveren som en https://-adresse uten sti.',
+    'netbird.invalidSetupKey': 'Oppsettsnøkkelen inneholder ugyldige tegn.',
+    'netbird.keyLoginFailed':
+      'Innloggingen mislyktes. Kontroller administrasjonsserveren og oppsettsnøkkelen.'
   },
   pl: {
     'netbird.statusNotInstalled': 'Niezainstalowane',
@@ -601,7 +715,17 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       'Urządzenie nie zostało jeszcze powiązane. Zaloguj się i powiąż to urządzenie ze swoim kontem.',
     'netbird.cancelLogin': 'Anuluj',
     'netbird.loginFailed': 'Operacja nie powiodła się. Odśwież i spróbuj ponownie.',
-    'netbird.logoutFailed': 'Wylogowanie nie powiodło się.'
+    'netbird.logoutFailed': 'Wylogowanie nie powiodło się.',
+    'netbird.server': 'Serwer zarządzający',
+    'netbird.serverHint':
+      'Zmień, aby używać własnego serwera NetBird. Puste pole oznacza NetBird Cloud.',
+    'netbird.setupKey': 'Klucz konfiguracyjny (opcjonalnie)',
+    'netbird.setupKeyHint':
+      'Rejestruje urządzenie bez logowania w przeglądarce. NanoKVM nie przechowuje klucza.',
+    'netbird.invalidServer': 'Podaj serwer zarządzający jako adres https:// bez ścieżki.',
+    'netbird.invalidSetupKey': 'Klucz konfiguracyjny zawiera niedozwolone znaki.',
+    'netbird.keyLoginFailed':
+      'Logowanie nie powiodło się. Sprawdź serwer zarządzający i klucz konfiguracyjny.'
   },
   cz: {
     'netbird.statusNotInstalled': 'Nenainstalováno',
@@ -648,7 +772,17 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       'Zařízení nebylo dosud spárováno. Přihlaste se prosím a spárujte toto zařízení s vaším účtem.',
     'netbird.cancelLogin': 'Zrušit',
     'netbird.loginFailed': 'Operace se nezdařila. Obnovte stránku a zkuste to znovu.',
-    'netbird.logoutFailed': 'Odhlášení se nezdařilo.'
+    'netbird.logoutFailed': 'Odhlášení se nezdařilo.',
+    'netbird.server': 'Server pro správu',
+    'netbird.serverHint':
+      'Změňte pro použití vlastního serveru NetBird. Prázdné pole znamená NetBird Cloud.',
+    'netbird.setupKey': 'Instalační klíč (volitelný)',
+    'netbird.setupKeyHint':
+      'Zaregistruje zařízení bez přihlášení v prohlížeči. NanoKVM klíč neukládá.',
+    'netbird.invalidServer': 'Zadejte server pro správu jako adresu https:// bez cesty.',
+    'netbird.invalidSetupKey': 'Instalační klíč obsahuje neplatné znaky.',
+    'netbird.keyLoginFailed':
+      'Přihlášení se nezdařilo. Zkontrolujte server pro správu a instalační klíč.'
   },
   hu: {
     'netbird.statusNotInstalled': 'Nincs telepítve',
@@ -695,7 +829,17 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       'Az eszköz még nincs kötve. Kérem, jelentkezzen be és kösse az eszközt a fiókjához.',
     'netbird.cancelLogin': 'Mégse',
     'netbird.loginFailed': 'A művelet sikertelen. Frissítsen, és próbálja újra.',
-    'netbird.logoutFailed': 'Sikertelen kijelentkezés.'
+    'netbird.logoutFailed': 'Sikertelen kijelentkezés.',
+    'netbird.server': 'Felügyeleti kiszolgáló',
+    'netbird.serverHint':
+      'Saját NetBird-kiszolgáló használatához módosítsa. Az üres mező a NetBird Cloudot jelenti.',
+    'netbird.setupKey': 'Telepítőkulcs (nem kötelező)',
+    'netbird.setupKeyHint':
+      'Böngészős bejelentkezés nélkül regisztrálja az eszközt. A NanoKVM nem tárolja a kulcsot.',
+    'netbird.invalidServer': 'A felügyeleti kiszolgálót útvonal nélküli https:// címként adja meg.',
+    'netbird.invalidSetupKey': 'A telepítőkulcs érvénytelen karaktereket tartalmaz.',
+    'netbird.keyLoginFailed':
+      'A bejelentkezés sikertelen. Ellenőrizze a felügyeleti kiszolgálót és a telepítőkulcsot.'
   },
   ru: {
     'netbird.statusNotInstalled': 'Не установлено',
@@ -741,7 +885,16 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
     'netbird.loginHint': 'Устройство не привязано. Войдите, чтобы привязать его к аккаунту.',
     'netbird.cancelLogin': 'Отмена',
     'netbird.loginFailed': 'Операция не выполнена. Обновите страницу и повторите попытку.',
-    'netbird.logoutFailed': 'Не удалось выйти.'
+    'netbird.logoutFailed': 'Не удалось выйти.',
+    'netbird.server': 'Сервер управления',
+    'netbird.serverHint':
+      'Измените, чтобы использовать собственный сервер NetBird. Пустое поле означает NetBird Cloud.',
+    'netbird.setupKey': 'Ключ настройки (необязательно)',
+    'netbird.setupKeyHint':
+      'Регистрирует устройство без входа через браузер. NanoKVM не сохраняет ключ.',
+    'netbird.invalidServer': 'Укажите сервер управления в виде адреса https:// без пути.',
+    'netbird.invalidSetupKey': 'Ключ настройки содержит недопустимые символы.',
+    'netbird.keyLoginFailed': 'Не удалось войти. Проверьте сервер управления и ключ настройки.'
   },
   uk: {
     'netbird.statusNotInstalled': 'Не встановлено',
@@ -787,7 +940,15 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       "Пристрій ще не прив'язаний. Будь ласка, увійдіть і прив'яжіть цей пристрій до вашого облікового запису.",
     'netbird.cancelLogin': 'Скасувати',
     'netbird.loginFailed': 'Операція не вдалася. Оновіть сторінку й повторіть спробу.',
-    'netbird.logoutFailed': 'Не вдалося вийти.'
+    'netbird.logoutFailed': 'Не вдалося вийти.',
+    'netbird.server': 'Сервер керування',
+    'netbird.serverHint':
+      'Змініть, щоб використовувати власний сервер NetBird. Порожнє поле означає NetBird Cloud.',
+    'netbird.setupKey': 'Ключ налаштування (необов’язково)',
+    'netbird.setupKeyHint': 'Реєструє пристрій без входу через браузер. NanoKVM не зберігає ключ.',
+    'netbird.invalidServer': 'Вкажіть сервер керування як адресу https:// без шляху.',
+    'netbird.invalidSetupKey': 'Ключ налаштування містить недопустимі символи.',
+    'netbird.keyLoginFailed': 'Не вдалося увійти. Перевірте сервер керування та ключ налаштування.'
   },
   id: {
     'netbird.statusNotInstalled': 'Belum terpasang',
@@ -834,7 +995,16 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       'Perangkat belum ditautkan. Silakan masuk dan tautkan perangkat ini ke akun Anda.',
     'netbird.cancelLogin': 'Batal',
     'netbird.loginFailed': 'Operasi gagal. Muat ulang dan coba lagi.',
-    'netbird.logoutFailed': 'Gagal keluar.'
+    'netbird.logoutFailed': 'Gagal keluar.',
+    'netbird.server': 'Server manajemen',
+    'netbird.serverHint':
+      'Ubah untuk menggunakan server NetBird yang di-hosting sendiri. Kolom kosong berarti NetBird Cloud.',
+    'netbird.setupKey': 'Kunci penyiapan (opsional)',
+    'netbird.setupKeyHint':
+      'Mendaftarkan perangkat tanpa login di browser. NanoKVM tidak menyimpan kunci ini.',
+    'netbird.invalidServer': 'Masukkan server manajemen sebagai alamat https:// tanpa path.',
+    'netbird.invalidSetupKey': 'Kunci penyiapan berisi karakter yang tidak valid.',
+    'netbird.keyLoginFailed': 'Login gagal. Periksa server manajemen dan kunci penyiapan.'
   },
   vi: {
     'netbird.statusNotInstalled': 'Chưa cài đặt',
@@ -878,7 +1048,16 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
       'Thiết bị chưa được liên kết. Vui lòng đăng nhập và liên kết thiết bị này với tài khoản của bạn.',
     'netbird.cancelLogin': 'Hủy',
     'netbird.loginFailed': 'Thao tác thất bại. Tải lại và thử lại.',
-    'netbird.logoutFailed': 'Đăng xuất không thành công.'
+    'netbird.logoutFailed': 'Đăng xuất không thành công.',
+    'netbird.server': 'Máy chủ quản lý',
+    'netbird.serverHint':
+      'Thay đổi để dùng máy chủ NetBird tự lưu trữ. Để trống nghĩa là dùng NetBird Cloud.',
+    'netbird.setupKey': 'Khóa thiết lập (không bắt buộc)',
+    'netbird.setupKeyHint':
+      'Đăng ký thiết bị mà không cần đăng nhập trên trình duyệt. NanoKVM không lưu khóa này.',
+    'netbird.invalidServer': 'Nhập máy chủ quản lý dưới dạng địa chỉ https:// không kèm đường dẫn.',
+    'netbird.invalidSetupKey': 'Khóa thiết lập chứa ký tự không hợp lệ.',
+    'netbird.keyLoginFailed': 'Đăng nhập thất bại. Hãy kiểm tra máy chủ quản lý và khóa thiết lập.'
   },
   th: {
     'netbird.statusNotInstalled': 'ยังไม่ได้ติดตั้ง',
@@ -922,6 +1101,16 @@ export const netbirdMessages: RemoteNetworkComponentMessages = {
     'netbird.loginHint': 'อุปกรณ์ยังไม่ได้ผูกบัญชี กรุณาล็อกอินและผูกอุปกรณ์นี้กับบัญชีของคุณ',
     'netbird.cancelLogin': 'ยกเลิก',
     'netbird.loginFailed': 'ดำเนินการไม่สำเร็จ รีเฟรชแล้วลองอีกครั้ง',
-    'netbird.logoutFailed': 'ออกจากระบบไม่สำเร็จ'
+    'netbird.logoutFailed': 'ออกจากระบบไม่สำเร็จ',
+    'netbird.server': 'เซิร์ฟเวอร์จัดการ',
+    'netbird.serverHint':
+      'แก้ไขเพื่อใช้เซิร์ฟเวอร์ NetBird ที่โฮสต์เอง ช่องว่างหมายถึง NetBird Cloud',
+    'netbird.setupKey': 'คีย์สำหรับตั้งค่า (ไม่บังคับ)',
+    'netbird.setupKeyHint':
+      'ลงทะเบียนอุปกรณ์โดยไม่ต้องเข้าสู่ระบบผ่านเบราว์เซอร์ NanoKVM จะไม่จัดเก็บคีย์นี้',
+    'netbird.invalidServer': 'ป้อนเซิร์ฟเวอร์จัดการเป็นที่อยู่ https:// ที่ไม่มีพาธ',
+    'netbird.invalidSetupKey': 'คีย์สำหรับตั้งค่ามีอักขระที่ไม่ถูกต้อง',
+    'netbird.keyLoginFailed':
+      'เข้าสู่ระบบไม่สำเร็จ โปรดตรวจสอบเซิร์ฟเวอร์จัดการและคีย์สำหรับตั้งค่า'
   }
 };

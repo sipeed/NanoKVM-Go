@@ -11,12 +11,10 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 )
-
-const managementURL = "https://api.netbird.io:443"
-const adminURL = "https://app.netbird.io:443"
 
 type daemonStatus struct {
 	Status        string `json:"status"`
@@ -27,6 +25,7 @@ type daemonStatus struct {
 		} `json:"managementState"`
 		LocalPeerState struct {
 			IP   string `json:"IP"`
+			IPv6 string `json:"ipv6"`
 			FQDN string `json:"fqdn"`
 		} `json:"localPeerState"`
 	} `json:"fullStatus"`
@@ -75,20 +74,53 @@ func (s *Service) request(ctx context.Context, method string, input, output any)
 	return nil
 }
 
-func loginOptions() map[string]any {
-	// Keep configuration server-owned. Neither credentials nor server URLs are
-	// accepted from the browser. This peer only exposes the NanoKVM itself.
-	return map[string]any{
-		"managementUrl": managementURL, "adminURL": adminURL,
-		"isUnixDesktopClient": false, "profileName": "default",
+// loginOptions builds the daemon Login request. The management server and the
+// setup key are the only settings taken from the browser; everything else stays
+// server-owned, see peerConfig. This peer only exposes the NanoKVM itself.
+func loginOptions(managementURL, setupKey string) map[string]any {
+	options := map[string]any{"isUnixDesktopClient": false, "profileName": "default"}
+	if managementURL != "" {
+		options["managementUrl"] = managementURL
 	}
+	if setupKey != "" {
+		options["setupKey"] = setupKey
+	}
+	return options
+}
+
+// normalizeManagementURL accepts an https origin only, so that a setup key is
+// never sent in clear text. An empty value stays empty.
+func normalizeManagementURL(value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", nil
+	}
+	u, err := url.Parse(value)
+	if err != nil || len(value) > 512 || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
+		u.Path != "" && u.Path != "/" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		return "", errors.New("invalidServer")
+	}
+	return "https://" + u.Host, nil
+}
+
+var setupKeyPattern = regexp.MustCompile(`^[A-Za-z0-9-]{0,128}$`)
+
+func normalizeSetupKey(value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if !setupKeyPattern.MatchString(value) {
+		return "", errors.New("invalidSetupKey")
+	}
+	return value, nil
 }
 
 func peerConfig() map[string]any {
 	// v0.80.0 Login only persists the management URL and preshared key.
 	// Other preferences must be written using SetConfig before Login/Up.
+	// Management and admin URL are deliberately absent: the daemon keeps the
+	// stored ones (NetBird Cloud on a new device). Sending defaults here would
+	// overwrite a self-hosted server on every start.
 	return map[string]any{
-		"profileName": "default", "managementUrl": managementURL, "adminURL": adminURL,
+		"profileName":        "default",
 		"disableAutoConnect": false,
 		"disableDns":         true, "disableClientRoutes": true, "disableServerRoutes": true,
 		"serverSSHAllowed": false, "remoteJobsAllowed": false,
@@ -119,13 +151,24 @@ func peerAddress(value string) string {
 	return ip.String()
 }
 
-func accessURL(scheme string, port int, ip string) string {
-	host := ip
+var hostNamePattern = regexp.MustCompile(`(?i)^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`)
+
+// peerName returns the FQDN if it can be used as the host of a URL.
+func peerName(value string) string {
+	value = strings.TrimSuffix(value, ".")
+	if len(value) > 253 || !hostNamePattern.MatchString(value) {
+		return ""
+	}
+	return value
+}
+
+func accessURL(scheme string, port int, address string) string {
+	host := address
 	if strings.Contains(host, ":") {
 		host = "[" + host + "]"
 	}
 	if scheme == "https" && port != 443 || scheme == "http" && port != 80 {
-		host = net.JoinHostPort(ip, strconv.Itoa(port))
+		host = net.JoinHostPort(address, strconv.Itoa(port))
 	}
 	return (&url.URL{Scheme: scheme, Host: host}).String()
 }

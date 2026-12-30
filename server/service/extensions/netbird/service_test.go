@@ -31,6 +31,10 @@ type mockDaemon struct {
 	configuration chan map[string]any
 	configured    atomic.Bool
 	logoutFails   atomic.Bool
+	// setupKeys are accepted by the mock without a browser login.
+	setupKeys atomic.Bool
+	// ipv6Only reports a peer without an IPv4 address.
+	ipv6Only atomic.Bool
 }
 
 func newMockDaemon(t *testing.T) *mockDaemon {
@@ -69,12 +73,18 @@ func newMockDaemon(t *testing.T) *mockDaemon {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/daemon.DaemonService/Status":
-			st, ip := "NeedsLogin", ""
+			st, ip, ipv6 := "NeedsLogin", "", ""
 			if m.connected.Load() {
 				st = "Connected"
 				ip = "100.91.0.25/16"
+				ipv6 = "fd00:91::25/64"
+				if m.ipv6Only.Load() {
+					ip = ""
+				}
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"status": st, "daemonVersion": NetBirdVersion, "fullStatus": map[string]any{"managementState": map[string]bool{"connected": m.connected.Load()}, "localPeerState": map[string]string{"IP": ip, "fqdn": "nanokvm.netbird.cloud"}}})
+			_ = json.NewEncoder(w).Encode(map[string]any{"status": st, "daemonVersion": NetBirdVersion, "fullStatus": map[string]any{"managementState": map[string]bool{"connected": m.connected.Load()}, "localPeerState": map[string]string{"IP": ip, "ipv6": ipv6, "fqdn": "nanokvm.netbird.cloud"}}})
+		case "/daemon.DaemonService/GetConfig":
+			_, _ = w.Write([]byte(`{"managementUrl":"https://netbird.example.com:443"}`))
 		case "/daemon.DaemonService/SetConfig":
 			m.configuration <- body
 			m.configured.Store(true)
@@ -85,6 +95,15 @@ func newMockDaemon(t *testing.T) *mockDaemon {
 			}
 			m.logins.Add(1)
 			m.options <- body
+			if key, ok := body["setupKey"]; ok {
+				if !m.setupKeys.Load() {
+					w.WriteHeader(403)
+					_, _ = w.Write([]byte(`{"code":7,"message":"setup key is invalid: ` + key.(string) + `"}`))
+					return
+				}
+				_, _ = w.Write([]byte(`{}`))
+				return
+			}
 			_, _ = w.Write([]byte(`{"needsSSOLogin":true,"verificationURI":"https://app.netbird.io/activate","verificationURIComplete":"https://app.netbird.io/activate?code=ABCD","userCode":"ABCD"}`))
 		case "/daemon.DaemonService/WaitSSOLogin":
 			if body["userCode"] != "ABCD" {
@@ -166,18 +185,20 @@ func waitFor(t *testing.T, condition func() bool) {
 func TestOfficialSSOCompletesAndBuildsAccessAddress(t *testing.T) {
 	m := newMockDaemon(t)
 	s := m.service
-	if rsp := invoke(t, s.Login, `{"managementUrl":"https://untrusted.invalid","setupKey":"ignored"}`); rsp.Code != 0 {
+	if rsp := invoke(t, s.Login, `{}`); rsp.Code != 0 {
 		t.Fatal(rsp)
 	}
 	options := <-m.options
-	if options["managementUrl"] != managementURL || options["adminURL"] != adminURL || options["isUnixDesktopClient"] != false {
+	assertKeepsStoredServer(t, options)
+	if options["isUnixDesktopClient"] != false {
 		t.Fatal(options)
 	}
 	if _, ok := options["setupKey"]; ok {
 		t.Fatal("unexpected setup key")
 	}
 	options = <-m.configuration
-	if options["profileName"] != "default" || options["managementUrl"] != managementURL || options["adminURL"] != adminURL {
+	assertKeepsStoredServer(t, options)
+	if options["profileName"] != "default" {
 		t.Fatal(options)
 	}
 	for _, key := range []string{"disableDns", "disableClientRoutes", "disableServerRoutes"} {
@@ -219,6 +240,187 @@ func TestOfficialSSOCompletesAndBuildsAccessAddress(t *testing.T) {
 	status = s.status(context.Background())
 	if status.State != "stopped" || status.AccessURL != "" {
 		t.Fatal(status)
+	}
+}
+
+// assertKeepsStoredServer fails if a daemon request would replace the
+// management or admin URL the device is already configured with.
+func assertKeepsStoredServer(t *testing.T, request map[string]any) {
+	t.Helper()
+	for _, key := range []string{"managementUrl", "adminURL"} {
+		if _, ok := request[key]; ok {
+			t.Fatalf("request overrides %s: %v", key, request)
+		}
+	}
+}
+
+func TestStartAndRestartKeepTheConfiguredServer(t *testing.T) {
+	m := newMockDaemon(t)
+	for _, handler := range []gin.HandlerFunc{m.service.Start, m.service.Restart} {
+		if rsp := invoke(t, handler, `{}`); rsp.Code != 0 {
+			t.Fatal(rsp)
+		}
+		assertKeepsStoredServer(t, <-m.configuration)
+	}
+}
+
+func TestSetupKeyLoginRegistersOnTheGivenServer(t *testing.T) {
+	m := newMockDaemon(t)
+	m.setupKeys.Store(true)
+	s := m.service
+	body := `{"managementUrl":" https://netbird.example.com:8443/ ","setupKey":" A2C8E62B-38F5-4553-B31E-DD66C696CEBB "}`
+	if rsp := invoke(t, s.Login, body); rsp.Code != 0 {
+		t.Fatal(rsp)
+	}
+	options := <-m.options
+	if options["managementUrl"] != "https://netbird.example.com:8443" || options["setupKey"] != "A2C8E62B-38F5-4553-B31E-DD66C696CEBB" {
+		t.Fatal(options)
+	}
+	// The key goes into Login only; the preferences never carry the server.
+	configuration := <-m.configuration
+	assertKeepsStoredServer(t, configuration)
+	if _, ok := configuration["setupKey"]; ok {
+		t.Fatal(configuration)
+	}
+	if m.up.Load() != 1 {
+		t.Fatal("setup key login did not connect")
+	}
+	status := s.status(context.Background())
+	if status.State != "connected" || status.AuthURL != "" || status.UserCode != "" {
+		t.Fatal(status)
+	}
+}
+
+func TestSSOLoginUsesTheGivenServer(t *testing.T) {
+	m := newMockDaemon(t)
+	if rsp := invoke(t, m.service.Login, `{"managementUrl":"https://netbird.example.com"}`); rsp.Code != 0 {
+		t.Fatal(rsp)
+	}
+	options := <-m.options
+	if options["managementUrl"] != "https://netbird.example.com" {
+		t.Fatal(options)
+	}
+	if _, ok := options["setupKey"]; ok {
+		t.Fatal(options)
+	}
+}
+
+func TestRejectedSetupKeyIsReportedWithoutDaemonDetails(t *testing.T) {
+	m := newMockDaemon(t)
+	rsp := invoke(t, m.service.Login, `{"setupKey":"00000000-0000-0000-0000-000000000000"}`)
+	if rsp.Code != -1 || rsp.Msg != "keyLoginFailed" || m.up.Load() != 0 {
+		t.Fatal(rsp)
+	}
+	assertKeepsStoredServer(t, <-m.options)
+}
+
+func TestInvalidLoginInputNeverReachesTheDaemon(t *testing.T) {
+	m := newMockDaemon(t)
+	for body, message := range map[string]string{
+		`{"managementUrl":"http://netbird.example.com"}`:       "invalidServer",
+		`{"managementUrl":"netbird.example.com"}`:              "invalidServer",
+		`{"managementUrl":"https://user@netbird.example.com"}`: "invalidServer",
+		`{"managementUrl":"https://netbird.example.com/api"}`:  "invalidServer",
+		`{"managementUrl":"https://netbird.example.com?a=b"}`:  "invalidServer",
+		`{"managementUrl":"https://"}`:                         "invalidServer",
+		`{"setupKey":"key with spaces"}`:                       "invalidSetupKey",
+		`{"setupKey":"` + strings.Repeat("a", 129) + `"}`:      "invalidSetupKey",
+		`{"setupKey":1}`: "invalidRequest",
+		`{"setupKey":"` + strings.Repeat("a", 8<<10) + `"}`: "invalidRequest",
+	} {
+		if rsp := invoke(t, m.service.Login, body); rsp.Code != -1 || rsp.Msg != message {
+			t.Fatal(body[:min(len(body), 80)], rsp)
+		}
+	}
+	if m.logins.Load() != 0 || m.configured.Load() {
+		t.Fatal("invalid input reached the daemon")
+	}
+}
+
+func TestLoginChallengeIsReadFromTheLoginBody(t *testing.T) {
+	m := newMockDaemon(t)
+	s := m.service
+	var seen string
+	s.requiresChallenge = func(string) bool { return true }
+	s.verifyChallenge = func(_ *gin.Context, challenge, _ string) error {
+		seen = challenge
+		return errors.New("denied")
+	}
+	if rsp := invoke(t, s.Login, `{"challenge":"token","setupKey":"abc"}`); rsp.Code != -3 || seen != "token" {
+		t.Fatal(rsp, seen)
+	}
+	if m.logins.Load() != 0 {
+		t.Fatal("gate bypass")
+	}
+}
+
+func TestStatusReportsTheConfiguredServerBeforeLogin(t *testing.T) {
+	m := newMockDaemon(t)
+	if status := m.service.status(context.Background()); status.State != "notLogin" || status.ManagementURL != "https://netbird.example.com:443" {
+		t.Fatal(status)
+	}
+	m.connected.Store(true)
+	if status := m.service.status(context.Background()); status.ManagementURL != "" {
+		t.Fatal(status)
+	}
+}
+
+func TestConnectedStatusOffersTheNameAndShowsIPv6(t *testing.T) {
+	m := newMockDaemon(t)
+	m.connected.Store(true)
+	status := m.service.status(context.Background())
+	if status.IPv6 != "fd00:91::25" || status.NameURL != "https://nanokvm.netbird.cloud:8443" ||
+		status.IPv6URL != "https://[fd00:91::25]:8443" || status.AccessURL != "https://100.91.0.25:8443" {
+		t.Fatal(status)
+	}
+	m.enabled.Store(false)
+	if status := m.service.status(context.Background()); status.NameURL != "" || status.IPv6URL != "" || status.AccessURL != "" {
+		t.Fatal(status)
+	}
+}
+
+func TestPeerWithoutIPv4IsConnectedOverIPv6(t *testing.T) {
+	m := newMockDaemon(t)
+	m.connected.Store(true)
+	m.ipv6Only.Store(true)
+	status := m.service.status(context.Background())
+	if status.State != "connected" || status.IP != "" || status.AccessURL != "" || status.IPv6URL != "https://[fd00:91::25]:8443" {
+		t.Fatal(status)
+	}
+}
+
+func TestIPv6ManagementServerAddressIsAccepted(t *testing.T) {
+	for given, want := range map[string]string{
+		"https://[fd00::1]":       "https://[fd00::1]",
+		"https://[fd00::1]:8443/": "https://[fd00::1]:8443",
+	} {
+		m := newMockDaemon(t)
+		if rsp := invoke(t, m.service.Login, `{"managementUrl":"`+given+`"}`); rsp.Code != 0 {
+			t.Fatal(given, rsp)
+		}
+		if options := <-m.options; options["managementUrl"] != want {
+			t.Fatal(given, options)
+		}
+	}
+}
+
+func TestPeerNameAcceptsOnlyHostNames(t *testing.T) {
+	for value, want := range map[string]string{
+		"nanokvm.netbird.cloud":  "nanokvm.netbird.cloud",
+		"nanokvm.netbird.cloud.": "nanokvm.netbird.cloud",
+		"NanoKVM-1.mesh.example": "NanoKVM-1.mesh.example",
+		"":                       "",
+		"nanokvm":                "",
+		"-a.example":             "",
+		"a..example":             "",
+		"a.example/path":         "",
+		"user@a.example":         "",
+		"a.example:443":          "",
+		"a b.example":            "",
+	} {
+		if got := peerName(value); got != want {
+			t.Fatal(value, got)
+		}
 	}
 }
 
