@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish a signed application update to the Qiniu-backed CDN channel.
+"""Publish a signed application update to the Alibaba Cloud CDN channel.
 
 The publish set is exactly nanokvm-go_<version>.tar.gz and latest.json. The
 tarball goes first and latest.json last, so a failed upload leaves devices on
@@ -8,9 +8,9 @@ mistyped prefix cannot quietly start a new channel. The first release on a
 channel, such as the root-signed v2 bridge release, is published by hand with
 --initialize-channel, which in turn refuses a channel that already exists.
 
-Credentials come from QINIU_ACCESS_KEY and QINIU_SECRET_KEY. Uploads use the
-S3-compatible endpoint through the AWS CLI; the CDN refresh uses the Qiniu
-fusion API.
+Credentials come from ALIBABA_CLOUD_ACCESS_KEY_ID, ALIBABA_CLOUD_ACCESS_KEY_SECRET
+and, for a temporary identity, ALIBABA_CLOUD_SECURITY_TOKEN. Uploads use the
+S3-compatible OSS endpoint through the AWS CLI; the refresh uses the CDN API.
 """
 from __future__ import annotations
 
@@ -28,12 +28,14 @@ import tarfile
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+import uuid
 from pathlib import Path
 
 VERSION_PATTERN = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 MANIFEST_FIELDS = {"version", "name", "sha512", "size"}
-FUSION_API = "https://fusion.qiniuapi.com"
+CDN_API = "https://cdn.aliyuncs.com/"
 TARBALL_TYPE = "application/gzip"
 MANIFEST_TYPE = "application/json; charset=utf-8"
 
@@ -81,15 +83,18 @@ class Bucket:
         self.common = ["--endpoint-url", args.endpoint, "--region", args.region]
         self.env = dict(
             os.environ,
-            AWS_ACCESS_KEY_ID=os.environ["QINIU_ACCESS_KEY"],
-            AWS_SECRET_ACCESS_KEY=os.environ["QINIU_SECRET_KEY"],
-            # Without this the CLI sends aws-chunked bodies, which Qiniu stores
-            # with a bogus Content-Encoding and the CDN then serves garbled.
+            AWS_ACCESS_KEY_ID=os.environ["ALIBABA_CLOUD_ACCESS_KEY_ID"],
+            AWS_SECRET_ACCESS_KEY=os.environ["ALIBABA_CLOUD_ACCESS_KEY_SECRET"],
+            # The CLI's default checksums use aws-chunked bodies, which OSS
+            # does not accept.
             AWS_REQUEST_CHECKSUM_CALCULATION="when_required",
             AWS_RESPONSE_CHECKSUM_VALIDATION="when_required",
             AWS_RETRY_MODE="standard",
             AWS_MAX_ATTEMPTS="6",
         )
+        self.env.pop("AWS_SESSION_TOKEN", None)
+        if os.environ.get("ALIBABA_CLOUD_SECURITY_TOKEN"):
+            self.env["AWS_SESSION_TOKEN"] = os.environ["ALIBABA_CLOUD_SECURITY_TOKEN"]
         # The link from a GitHub-hosted runner to the bucket can drop to tens
         # of KB/s, and a single PUT of the tarball then outlives its signature
         # (RequestTimeTooSkewed after 15 minutes). Upload in small parts, each
@@ -97,6 +102,7 @@ class Bucket:
         self._config = tempfile.NamedTemporaryFile("w", prefix="aws-config-", suffix=".ini", delete=False)
         self._config.write(
             "[default]\ns3 =\n"
+            "  addressing_style = virtual\n"  # OSS refuses path-style requests
             "  multipart_threshold = 5MB\n"
             "  multipart_chunksize = 5MB\n"
             "  max_concurrent_requests = 4\n"
@@ -166,18 +172,27 @@ class Bucket:
         self.put(key, data, content_type)
 
 
-def refresh(*urls: str) -> None:
-    path = "/v2/tune/refresh"
-    body = json.dumps({"urls": list(urls)}).encode()
-    signature = hmac.new(os.environ["QINIU_SECRET_KEY"].encode(), (path + "\n").encode(), hashlib.sha1)
-    token = base64.urlsafe_b64encode(signature.digest()).decode()
-    request = urllib.request.Request(
-        FUSION_API + path, data=body, method="POST",
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"QBox {os.environ['QINIU_ACCESS_KEY']}:{token}",
-        },
-    )
+def refresh(url: str) -> None:
+    """Purge one object, for https and http: devices may use either."""
+    urls = [url, re.sub(r"^https:", "http:", url)]
+    query = {
+        "Action": "RefreshObjectCaches", "ObjectType": "File", "ObjectPath": "\n".join(urls),
+        "Format": "JSON", "Version": "2018-05-10",
+        "AccessKeyId": os.environ["ALIBABA_CLOUD_ACCESS_KEY_ID"],
+        "SignatureMethod": "HMAC-SHA1", "SignatureVersion": "1.0", "SignatureNonce": uuid.uuid4().hex,
+        "Timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    if os.environ.get("ALIBABA_CLOUD_SECURITY_TOKEN"):
+        query["SecurityToken"] = os.environ["ALIBABA_CLOUD_SECURITY_TOKEN"]
+
+    def quote(value: str) -> str:
+        return urllib.parse.quote(value, safe="-_.~")
+
+    canonical = "&".join(f"{quote(name)}={quote(query[name])}" for name in sorted(query))
+    secret = os.environ["ALIBABA_CLOUD_ACCESS_KEY_SECRET"] + "&"
+    signature = hmac.new(secret.encode(), f"POST&%2F&{quote(canonical)}".encode(), hashlib.sha1)
+    query["Signature"] = base64.b64encode(signature.digest()).decode()
+    request = urllib.request.Request(CDN_API, data=urllib.parse.urlencode(query).encode(), method="POST")
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             result = json.loads(response.read())
@@ -185,9 +200,9 @@ def refresh(*urls: str) -> None:
         raise PublishError(f"CDN refresh HTTP {error.code}: {error.read().decode(errors='replace')}")
     except (OSError, ValueError) as error:
         raise PublishError(f"CDN refresh failed: {error}")
-    if not isinstance(result, dict) or result.get("code") != 200:
+    if not isinstance(result, dict) or not result.get("RefreshTaskId"):
         raise PublishError(f"CDN refresh rejected: {result}")
-    log(f"refresh submitted for {', '.join(urls)} ({result.get('requestId', '')})")
+    log(f"refresh submitted for {', '.join(urls)} (task {result['RefreshTaskId']})")
 
 
 def fetch(url: str, encoding: str) -> bytes:

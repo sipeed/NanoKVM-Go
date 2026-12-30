@@ -383,8 +383,9 @@ tags; see the comment at the top of `create-tag.yml` for the trade-off.
 
 With **Publish to the CDN after signing** checked, the Release workflow ends
 with `.github/workflows/publish-cdn.yml`; run it by hand from `main` with the
-tag to publish a release later. It runs `ci/scripts/publish_cdn.py` against the stable channel named by `QINIU_PREFIX`
-and then makes the draft GitHub release public. Before uploading it checks
+tag to publish a release later. It runs `ci/scripts/publish_cdn.py` against the
+stable channel `nanokvm-go/v2` (Alibaba Cloud OSS bucket `cdn-sipeed-com`, served
+by `cdn.sipeed.com`) with temporary credentials from GitHub OIDC, and then makes the draft GitHub release public. Before uploading it checks
 the release assets against `SHA256SUMS`, verifies the bundle with the device
 verifier and the official key ring, and checks that `latest.json` matches the
 tarball and that the tarball holds only `nanokvm-go_<version>/`.

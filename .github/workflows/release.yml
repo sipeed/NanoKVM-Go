@@ -209,8 +209,6 @@ jobs:
     with:
       tag: ${{ inputs.tag }}
       sha: ${{ needs.resolve.outputs.sha }}
-    # A called workflow sees no secrets, not even those of the environment
-    # its job names, unless the caller passes them on.
-    secrets: inherit
     permissions:
       contents: write
+      id-token: write

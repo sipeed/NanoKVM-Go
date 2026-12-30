@@ -7,9 +7,10 @@ run-name: Publish ${{ inputs.tag }} to the CDN
 # retry a failed publish without rebuilding or re-signing.
 #
 # Repository setup this workflow relies on:
-# - Environment `release`: secrets QINIU_ACCESS_KEY and QINIU_SECRET_KEY.
-# - Repository variables QINIU_BUCKET, QINIU_PREFIX (e.g. nanokvm-go/v2),
-#   QINIU_S3_ENDPOINT, QINIU_S3_REGION and QINIU_CDN_BASE_URL.
+# - Alibaba Cloud RAM role `deploy-nanokvm-go`, assumed through GitHub OIDC, so
+#   no key is stored here. It trusts only jobs of this repository that run in
+#   the `release` environment, and may only write nanokvm-go/ in the bucket and
+#   refresh cdn.sipeed.com.
 # The channel must already hold a latest.json; see ci/scripts/publish_cdn.py.
 
 on:
@@ -47,6 +48,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write
+      id-token: write
     env:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ inputs.tag }}
@@ -122,24 +124,23 @@ jobs:
                 --keyring /work/official-keys.json \
                 --requested-version "$TAG"
             '
-      - name: Upload, refresh and check the CDN
+      - name: Get temporary Alibaba Cloud credentials (OIDC)
+        # Pinned: this job can write the production update channel.
+        uses: aliyun/configure-aliyun-credentials-action@1e5248c8d5d93a8781ac344a68e19a43341e79e6 # v1
         env:
-          QINIU_ACCESS_KEY: ${{ secrets.QINIU_ACCESS_KEY }}
-          QINIU_SECRET_KEY: ${{ secrets.QINIU_SECRET_KEY }}
-          BUCKET: ${{ vars.QINIU_BUCKET }}
-          PREFIX: ${{ vars.QINIU_PREFIX }}
-          ENDPOINT: ${{ vars.QINIU_S3_ENDPOINT }}
-          REGION: ${{ vars.QINIU_S3_REGION }}
-          CDN_BASE: ${{ vars.QINIU_CDN_BASE_URL }}
+          ALIBABA_CLOUD_REGION_ID: cn-shenzhen
+        with:
+          role-to-assume: acs:ram::1824639180648842:role/deploy-nanokvm-go
+          oidc-provider-arn: acs:ram::1824639180648842:oidc-provider/github-actions
+          role-session-name: nanokvm-go-${{ github.run_id }}
+          role-session-expiration: 3600
+      - name: Upload, refresh and check the CDN
         run: |
-          for name in QINIU_ACCESS_KEY QINIU_SECRET_KEY BUCKET PREFIX ENDPOINT REGION CDN_BASE; do
-            test -n "${!name}" || { echo "$name is not configured" >&2; exit 1; }
-          done
           python3 ci/scripts/publish_cdn.py \
             --version "$TAG" --dir dl \
-            --bucket "$BUCKET" --prefix "$PREFIX" \
-            --endpoint "$ENDPOINT" --region "$REGION" \
-            --cdn-base "$CDN_BASE"
+            --bucket cdn-sipeed-com --prefix nanokvm-go/v2 \
+            --endpoint https://s3.oss-cn-shenzhen.aliyuncs.com --region cn-shenzhen \
+            --cdn-base https://cdn.sipeed.com
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
