@@ -342,6 +342,12 @@ func redirectTarget(req *http.Request, httpsPort string) string {
 }
 
 func redirectHost(req *http.Request) string {
+	requestHost := normalizedRedirectRequestHost(req.Host)
+	// Only explicitly trusted hosts override the local address.
+	if requestHost != "" && isTrustedRedirectRequestHost(requestHost) {
+		return requestHost
+	}
+
 	if addr, ok := req.Context().Value(http.LocalAddrContextKey).(net.Addr); ok && addr != nil {
 		if tcpAddr, ok := addr.(*net.TCPAddr); ok && tcpAddr.IP != nil && !tcpAddr.IP.IsUnspecified() {
 			return tcpAddr.IP.String()
@@ -351,10 +357,8 @@ func redirectHost(req *http.Request) string {
 		}
 	}
 
-	if host := normalizedRedirectRequestHost(req.Host); host != "" {
-		if isAllowedRedirectRequestHost(host) {
-			return host
-		}
+	if isLocalRedirectHost(requestHost) {
+		return requestHost
 	}
 
 	return "localhost"
@@ -399,11 +403,7 @@ func normalizedRedirectRequestHost(host string) string {
 	return host
 }
 
-func isAllowedRedirectRequestHost(host string) bool {
-	if isLocalRedirectHost(host) {
-		return true
-	}
-
+func isTrustedRedirectRequestHost(host string) bool {
 	host = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
 	for _, trusted := range redirectTrustedHosts() {
 		trusted = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(trusted), "."))
