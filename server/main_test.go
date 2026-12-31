@@ -1,7 +1,17 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"net"
 	"net/http"
@@ -9,12 +19,219 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
+	"time"
 
+	"NanoKVM-Server/config"
 	"NanoKVM-Server/middleware"
 
 	"github.com/gin-gonic/gin"
 )
+
+func TestTLSDefaultBootstrap(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "kvm")
+	paths := tlsTestPaths(dir)
+	pair, err := loadServerCertificate(paths, paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := x509.ParseCertificate(pair.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, ok := leaf.PublicKey.(*rsa.PublicKey)
+	if !ok || pub.N.BitLen() != 2048 || leaf.Subject.CommonName != "localhost" ||
+		leaf.SerialNumber.BitLen() != 128 || leaf.NotAfter.Sub(leaf.NotBefore) != 3650*24*time.Hour ||
+		leaf.KeyUsage != x509.KeyUsageDigitalSignature|x509.KeyUsageKeyEncipherment ||
+		len(leaf.ExtKeyUsage) != 1 || leaf.ExtKeyUsage[0] != x509.ExtKeyUsageServerAuth {
+		t.Fatal("unexpected default certificate profile")
+	}
+	if err := leaf.CheckSignature(leaf.SignatureAlgorithm, leaf.RawTBSCertificate, leaf.Signature); err != nil {
+		t.Fatalf("default certificate is not self-signed: %v", err)
+	}
+	if runtime.GOOS != "windows" {
+		info, err := os.Stat(paths.Key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != 0600 {
+			t.Fatalf("default private key mode = %o, want 0600", info.Mode().Perm())
+		}
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("expected only the published TLS files, found %d entries (err: %v)", len(entries), err)
+	}
+
+	cert, key := readTLSFile(t, paths.Crt), readTLSFile(t, paths.Key)
+	if _, err := loadServerCertificate(paths, paths); err != nil {
+		t.Fatal(err)
+	}
+	assertTLSFile(t, paths.Crt, cert)
+	assertTLSFile(t, paths.Key, key)
+}
+
+func TestTLSConfiguredKeyPairs(t *testing.T) {
+	for _, algorithm := range []string{"RSA", "ECDSA", "Ed25519"} {
+		t.Run(algorithm, func(t *testing.T) {
+			certPEM, keyPEM := makeTLSFixture(t, algorithm)
+			dir := t.TempDir()
+			paths := tlsTestPaths(dir)
+			defaults := tlsTestPaths(filepath.Join(dir, "default"))
+			writeTLSFixture(t, paths.Crt, certPEM)
+			writeTLSFixture(t, paths.Key, keyPEM)
+
+			cert, err := loadServerCertificate(paths, defaults)
+			if err != nil {
+				t.Fatal(err)
+			}
+			srv := httptest.NewUnstartedServer(http.NotFoundHandler())
+			srv.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
+			srv.StartTLS()
+			defer srv.Close()
+			resp, err := srv.Client().Get(srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusNotFound {
+				t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
+			}
+			assertTLSFile(t, paths.Crt, certPEM)
+			assertTLSFile(t, paths.Key, keyPEM)
+			assertTLSFile(t, defaults.Crt, nil)
+			assertTLSFile(t, defaults.Key, nil)
+		})
+	}
+}
+
+func TestTLSInvalidKeyPairsPreserveFiles(t *testing.T) {
+	cert, key := makeTLSFixture(t, "Ed25519")
+	_, otherKey := makeTLSFixture(t, "Ed25519")
+
+	for _, tt := range []struct {
+		name      string
+		cert, key []byte
+		custom    bool
+	}{
+		{name: "missing certificate", key: key},
+		{name: "missing key", cert: cert},
+		{name: "mismatched pair", cert: cert, key: otherKey},
+		{name: "invalid PEM", cert: []byte("not a PEM certificate"), key: key},
+		{name: "missing custom path", custom: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			defaults := tlsTestPaths(t.TempDir())
+			paths := defaults
+			if tt.custom {
+				paths.Key = filepath.Join(filepath.Dir(paths.Key), "custom.key")
+			}
+			if tt.cert != nil {
+				writeTLSFixture(t, paths.Crt, tt.cert)
+			}
+			if tt.key != nil {
+				writeTLSFixture(t, paths.Key, tt.key)
+			}
+			if _, err := loadServerCertificate(paths, defaults); err == nil {
+				t.Fatal("invalid TLS pair was accepted")
+			}
+			assertTLSFile(t, paths.Crt, tt.cert)
+			assertTLSFile(t, paths.Key, tt.key)
+			if tt.custom {
+				assertTLSFile(t, defaults.Key, nil)
+			}
+		})
+	}
+}
+
+func TestTLSDanglingSymlinkIsPreserved(t *testing.T) {
+	dir := t.TempDir()
+	paths := tlsTestPaths(dir)
+	target := filepath.Join(dir, "missing.crt")
+	if err := os.Symlink(target, paths.Crt); err != nil {
+		if runtime.GOOS == "windows" || errors.Is(err, errors.ErrUnsupported) {
+			t.Skipf("symbolic link unavailable: %v", err)
+		}
+		t.Fatal(err)
+	}
+	if _, err := loadServerCertificate(paths, paths); err == nil {
+		t.Fatal("dangling TLS certificate symlink was accepted")
+	}
+	if got, err := os.Readlink(paths.Crt); err != nil || got != target {
+		t.Fatalf("dangling TLS certificate symlink changed: %q (%v)", got, err)
+	}
+	assertTLSFile(t, paths.Key, nil)
+	assertTLSFile(t, target, nil)
+}
+
+func tlsTestPaths(dir string) config.Cert {
+	return config.Cert{Crt: filepath.Join(dir, "server.crt"), Key: filepath.Join(dir, "server.key")}
+}
+
+func makeTLSFixture(t *testing.T, algorithm string) ([]byte, []byte) {
+	t.Helper()
+	var signer crypto.Signer
+	var err error
+	switch algorithm {
+	case "RSA":
+		signer, err = rsa.GenerateKey(rand.Reader, 2048)
+	case "ECDSA":
+		signer, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	case "Ed25519":
+		_, signer, err = ed25519.GenerateKey(rand.Reader)
+	default:
+		t.Fatalf("unknown test key algorithm %q", algorithm)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	template := &x509.Certificate{
+		NotBefore:   now.Add(-time.Minute),
+		NotAfter:    now.Add(time.Hour),
+		IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, signer.Public(), signer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := x509.MarshalPKCS8PrivateKey(signer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}),
+		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key})
+}
+
+func writeTLSFixture(t *testing.T, path string, contents []byte) {
+	t.Helper()
+	if err := os.WriteFile(path, contents, 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func readTLSFile(t *testing.T, path string) []byte {
+	t.Helper()
+	contents, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return contents
+}
+
+func assertTLSFile(t *testing.T, path string, want []byte) {
+	t.Helper()
+	if want == nil {
+		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("expected %q to be absent, got %v", path, err)
+		}
+		return
+	}
+	if !bytes.Equal(readTLSFile(t, path), want) {
+		t.Fatalf("TLS file %q changed", path)
+	}
+}
 
 func TestInitializeFingerRobotSkipsPWMWhenSettingIsDisabled(t *testing.T) {
 	originalValidate := fingerRobotProfilesValidate
