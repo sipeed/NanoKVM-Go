@@ -8,7 +8,7 @@ import * as api from '@/api/stream.ts';
 import type { VideoMode as TVideoMode } from '@/types';
 import * as storage from '@/lib/localstorage.ts';
 import { getSupportedVideoModes } from '@/lib/video.ts';
-import { videoModeAtom } from '@/jotai/screen.ts';
+import { h265DirectAvailableAtom, videoModeAtom } from '@/jotai/screen.ts';
 import { SettingRow } from './setting-row.tsx';
 
 export const VideoMode = () => {
@@ -16,7 +16,7 @@ export const VideoMode = () => {
 
   const videoMode = useAtomValue(videoModeAtom);
   const [loadingMode, setLoadingMode] = useState<TVideoMode | null>(null);
-  const supportedVideoModes = getSupportedVideoModes();
+  const supportedVideoModes = getSupportedVideoModes(useAtomValue(h265DirectAvailableAtom));
 
   const videoModes = [
     { value: 'h265-webrtc', label: 'H.265 WebRTC' },

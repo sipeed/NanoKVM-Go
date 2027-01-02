@@ -12,7 +12,7 @@ export function isDecoderSupported() {
 }
 
 export function isH265Supported() {
-  if (typeof RTCRtpReceiver === 'undefined' || !('getCapabilities' in RTCRtpReceiver)) {
+  if (typeof RTCRtpReceiver === 'undefined' || typeof RTCRtpReceiver.getCapabilities !== 'function') {
     return false;
   }
 
@@ -24,28 +24,55 @@ export function isH265Supported() {
   return !!h265Codec;
 }
 
-export function getSupportedVideoModes() {
-  const webrtcSupported = isWebrtcSupported();
-  const decoderSupported = isDecoderSupported();
-  const h265Supported = isH265Supported();
+export function probeH265DirectSupport() {
+  if (
+    typeof Worker !== 'function' ||
+    typeof HTMLCanvasElement === 'undefined' ||
+    typeof HTMLCanvasElement.prototype.transferControlToOffscreen !== 'function'
+  ) {
+    return Promise.resolve(false);
+  }
 
+  return new Promise<boolean>((resolve) => {
+    let worker: Worker | undefined;
+    const finish = (supported: boolean) => {
+      clearTimeout(timeout);
+      worker?.terminate();
+      resolve(supported);
+    };
+    const timeout = setTimeout(() => finish(false), 2000);
+
+    try {
+      worker = new Worker(new URL('../pages/desktop/screen/direct.worker.ts', import.meta.url), {
+        type: 'module'
+      });
+      worker.onmessage = ({ data }) => {
+        if (data?.type === 'h265_support') finish(data.supported === true);
+      };
+      worker.onerror = worker.onmessageerror = () => finish(false);
+      worker.postMessage({ type: 'probe_h265' });
+    } catch {
+      finish(false);
+    }
+  });
+}
+
+export function getSupportedVideoModes(h265DirectSupported = false) {
   const videoModes: string[] = [];
 
-  if (webrtcSupported) {
+  if (isWebrtcSupported()) {
     videoModes.push('h264-webrtc');
 
-    if (h265Supported) {
+    if (isH265Supported()) {
       videoModes.push('h265-webrtc');
     }
   }
 
-  if (decoderSupported) {
+  if (isDecoderSupported()) {
     videoModes.push('h264-direct');
-
-    if (h265Supported) {
-      videoModes.push('h265-direct');
-    }
   }
+
+  if (h265DirectSupported) videoModes.push('h265-direct');
 
   return videoModes;
 }
